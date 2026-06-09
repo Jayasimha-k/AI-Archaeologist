@@ -1,0 +1,12 @@
+flask
+flask-cors
+numpy
+gymnasium
+spacy
+requests
+groq
+sentence-transformers
+faiss-cpu
+reportlab
+tensorflow
+Pillow

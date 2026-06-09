@@ -1,0 +1,3442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🏛️ AI Archaeologist - Digital Research Environment</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            archGold: '#d4af37',
+            archGoldGlow: 'rgba(212, 175, 55, 0.35)',
+            obsidian: '#050507',
+            charcoal: '#0d0c0b',
+            bronzeGlass: 'rgba(18, 14, 11, 0.72)',
+            bronzeBorder: 'rgba(212, 175, 55, 0.22)',
+            tealLight: '#33b5e5',
+            okGreen: '#85e3b2',
+            warnRed: '#ff8b8b'
+          },
+          fontFamily: {
+            serif: ['Cinzel', 'serif'],
+            sans: ['Outfit', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <style>
+    body {
+      background-color: #030304;
+      color: #f6efe9;
+    }
+    .os-glass {
+      background: rgba(6, 5, 7, 0.9);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      box-shadow: 0 20px 60px 0 rgba(0, 0, 0, 0.9);
+    }
+    .glass-card {
+      background: rgba(14, 11, 9, 0.55);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(212, 175, 55, 0.12);
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .glass-card:hover {
+      background: rgba(22, 17, 13, 0.75);
+      border-color: rgba(212, 175, 55, 0.35);
+      box-shadow: 0 0 25px rgba(212, 175, 55, 0.15);
+      transform: translateY(-2px);
+    }
+    .gold-glow {
+      text-shadow: 0 0 15px rgba(212, 175, 55, 0.55);
+    }
+    .gold-border-glow {
+      box-shadow: 0 0 20px rgba(212, 175, 55, 0.2);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    .step-node::after {
+      content: '';
+      position: absolute;
+      left: 20px;
+      top: 36px;
+      bottom: -20px;
+      width: 2px;
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.35) 0%, rgba(212, 175, 55, 0.05) 100%);
+    }
+    .step-node:last-child::after { display: none; }
+    
+    .action-badge {
+      font-size: 8px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+    .badge-REMOVE { background: rgba(255,139,139,0.15); color: #ff8b8b; border: 1px solid rgba(255,139,139,0.3); }
+    .badge-STORE { background: rgba(133,227,178,0.15); color: #85e3b2; border: 1px solid rgba(133,227,178,0.3); }
+    .badge-REINFORCE { background: rgba(255,209,102,0.15); color: #ffd166; border: 1px solid rgba(255,209,102,0.3); }
+
+    /* Custom accordion styling */
+    .accordion-header {
+      cursor: pointer;
+      user-select: none;
+    }
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out;
+    }
+    .accordion-open .accordion-content {
+      max-height: 400px;
+      transition: max-height 0.3s ease-in;
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased">
+
+  <!-- ==================== 3D CANVAS BACKGROUND ==================== -->
+  <div id="canvas-container" class="absolute inset-0 z-0 opacity-15 pointer-events-none"></div>
+  <div class="absolute inset-0 bg-gradient-to-tr from-[#020203] via-transparent to-[#0a0809]/90 z-0 pointer-events-none"></div>
+
+  <!-- ==================== SCREEN 1: LANDING ENTRY ==================== -->
+  <div id="landing-screen" class="relative z-10 flex flex-col justify-between h-full px-8 py-10 md:px-20 md:py-16 select-none transition-all duration-500">
+    <div class="flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <span class="text-archGold font-serif text-3xl font-bold tracking-widest gold-glow">🏛️</span>
+        <span class="font-serif text-2xl font-bold tracking-[0.25em] text-[#f6efe9]">AI ARCHAEOLOGIST</span>
+      </div>
+      <div class="text-[10px] font-mono text-[#a39587]/70 tracking-[0.3em] uppercase">DIGITAL ARCHAEOLOGY ENVIRONMENT // V3.0</div>
+    </div>
+
+    <div class="max-w-4xl space-y-6 my-auto">
+      <div class="inline-block bg-archGold/5 border border-archGold/25 px-4 py-1.5 rounded-full text-[10px] font-bold text-archGold uppercase tracking-[0.3em] font-mono">
+        Digital Research Environment
+      </div>
+      <h1 class="text-6xl md:text-8xl font-serif font-black tracking-tight text-[#f6efe9] leading-none">
+        Deciphering <br><span class="text-archGold gold-glow">Ancient Epochs</span>
+      </h1>
+      <p class="text-lg text-[#a39587] font-light max-w-2xl leading-relaxed">
+        A unified console combining custom convolutional classification nets, semantic vector retrieval (FAISS), causal logic synthesis, multilingual transformer infilling, and reinforcement learning memory consolidation.
+      </p>
+      <div class="flex flex-wrap gap-4 pt-6">
+        <button onclick="launchWorkstation()" class="bg-archGold hover:bg-archGold/90 text-obsidian font-bold px-10 py-5 rounded border border-archGold gold-border-glow transition-all transform hover:scale-[1.02] flex items-center gap-3">
+          <span class="tracking-widest uppercase text-sm">Launch Research Console</span>
+          <i data-lucide="power" class="w-5 h-5 text-obsidian"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="border-t border-white/5 pt-8 flex flex-wrap gap-x-12 gap-y-4 text-[10px] font-mono text-[#a39587]/60">
+      <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-archGold rounded-full animate-ping"></span> GROQ INFERENCE CORE</div>
+      <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-tealLight rounded-full animate-ping"></span> FAISS SEMANTIC VECTOR INDEX</div>
+      <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-okGreen rounded-full animate-ping"></span> MULTILINGUAL HUGGINGFACE MODELS</div>
+      <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-[#ffd166] rounded-full animate-ping"></span> RL CONSOLIDATOR ACTIVE</div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 2: MAIN DASHBOARD ==================== -->
+  <div id="dashboard-screen" class="hidden relative z-10 grid grid-cols-[280px_1fr] grid-rows-[72px_1fr] h-full w-full bg-[#030304]/85">
+    
+    <!-- Top System Header Bar -->
+    <header class="col-span-2 border-b border-bronzeBorder bg-[#080709]/95 px-8 flex justify-between items-center backdrop-blur-xl z-20">
+      <div class="flex items-center gap-4">
+        <i data-lucide="cpu" class="w-6 h-6 text-archGold"></i>
+        <h1 class="font-serif font-bold text-lg tracking-[0.2em] text-[#f6efe9]">
+          RESEARCH ENVIRONMENT <span class="text-[#a39587] font-sans font-light text-xs ml-3">// AI PLATFORM CONSOLE</span>
+        </h1>
+      </div>
+      
+      <!-- Demo Mode Quick Actions -->
+      <div class="flex items-center gap-2 px-4 py-1.5 bg-black/40 border border-bronzeBorder rounded text-xs font-mono">
+        <span class="text-archGold uppercase font-bold text-[10px] tracking-wider mr-2 border-r border-bronzeBorder/30 pr-2">Demo Console</span>
+        <button onclick="triggerDemoCase('chat')" class="hover:text-archGold px-2 py-1 transition-all">QA Chat</button>
+        <button onclick="triggerDemoCase('comparison')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Compare</button>
+        <button onclick="triggerDemoCase('reconstruct')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Epigraphy</button>
+        <button onclick="triggerDemoCase('discovery')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Excavation</button>
+        <button onclick="triggerDemoCase('translation')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Translate</button>
+        <button onclick="triggerDemoCase('persona')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Persona</button>
+        <button onclick="triggerDemoCase('graph')" class="hover:text-archGold px-2 py-1 transition-all border-l border-white/5">Graph</button>
+      </div>
+      
+      <!-- Reset / Agent Stats Widget -->
+      <div class="flex items-center gap-5 text-[11px] font-mono">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded bg-black/45 border border-white/5">
+          <span class="text-[#a39587]">STEPS:</span>
+          <b id="head-steps" class="text-archGold font-bold">0</b>
+        </div>
+        <button onclick="resetWorkstation()" class="text-xs bg-red-950/20 text-[#ff8b8b] hover:bg-red-950/45 border border-red-900/30 px-3.5 py-1.5 rounded transition-all">
+          RESET AGENT
+        </button>
+      </div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <aside class="border-r border-bronzeBorder bg-[#080709]/90 flex flex-col justify-between py-6 overflow-y-auto no-scrollbar">
+      <div class="space-y-6">
+        <div>
+          <h3 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase px-8 mb-3">Core console</h3>
+          <nav class="space-y-1 px-4">
+            <button onclick="tabChange('home', this)" class="nav-btn active flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-archGold bg-archGold/10 border border-archGold/25 transition-all">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              <span>Console Dashboard</span>
+            </button>
+            <button onclick="tabChange('chat', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="message-square" class="w-4 h-4"></i>
+              <span>Scholar Chat</span>
+            </button>
+            <button onclick="tabChange('qa', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="search" class="w-4 h-4"></i>
+              <span>RAG Knowledge Base</span>
+            </button>
+            <button onclick="tabChange('comparison', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="columns-2" class="w-4 h-4"></i>
+              <span>Civ Comparison</span>
+            </button>
+            <button onclick="tabChange('museum', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="landmark" class="w-4 h-4"></i>
+              <span>Virtual Museum Catalog</span>
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <h3 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase px-8 mb-3">Analytical Engines</h3>
+          <nav class="space-y-1 px-4">
+            <button onclick="tabChange('reasoning', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="workflow" class="w-4 h-4"></i>
+              <span>Causal Reasoning Graph</span>
+            </button>
+            <button onclick="tabChange('decipherment', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Lost Epigraphy Infill</span>
+            </button>
+            <button onclick="tabChange('discovery', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+              <span>Discovery & Vision Net</span>
+            </button>
+            <button onclick="tabChange('ancient-languages', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="languages" class="w-4 h-4"></i>
+              <span>Ancient Language Assistant</span>
+            </button>
+            <button onclick="tabChange('evolution', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="git-branch" class="w-4 h-4"></i>
+              <span>Evolution Pathways</span>
+            </button>
+            <button onclick="tabChange('persona', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              <span>Historical Personas</span>
+            </button>
+            <button onclick="tabChange('graph', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="network" class="w-4 h-4"></i>
+              <span>Knowledge Graph Explorer</span>
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <h3 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase px-8 mb-3">Workspace & Console</h3>
+          <nav class="space-y-1 px-4">
+            <button onclick="tabChange('timeline', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="calendar" class="w-4 h-4"></i>
+              <span>Timeline Explorer</span>
+            </button>
+            <button onclick="tabChange('workspace', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="folder-git" class="w-4 h-4"></i>
+              <span>Research Workspace</span>
+            </button>
+            <button onclick="tabChange('rl-dashboard', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-semibold text-[#a39587] hover:text-[#f6efe9] hover:bg-white/5 border border-transparent transition-all">
+              <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+              <span>RL Memory Engine</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="px-8 space-y-4">
+        <!-- Help Center Nav Button at bottom of sidebar -->
+        <button onclick="tabChange('help', this)" class="nav-btn flex w-full items-center gap-3 px-4 py-2.5 rounded text-xs font-bold text-tealLight hover:text-[#f6efe9] hover:bg-white/5 border border-dashed border-tealLight/20 transition-all">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          <span>HELP CENTER</span>
+        </button>
+
+        <div class="text-[9px] font-mono text-[#a39587]/50 space-y-1">
+          <div>DB CONNECTION: FAISS CORE</div>
+          <div>INFERENCE CACHE: PERSISTENT</div>
+          <div>LLM PROJECTOR: llama-3.1</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Workspace (Full width viewport console) -->
+    <main class="flex flex-col min-height-0 overflow-y-auto bg-black/40 relative z-10 no-scrollbar">
+      
+      <!-- ==================== VIEWPORT: HOME ==================== -->
+      <section id="viewport-home" class="viewport-section p-8 space-y-8 animate-fadeIn">
+        <div class="flex justify-between items-center">
+          <div class="space-y-1">
+            <h2 class="text-3xl font-serif font-bold tracking-wide">Archaeological Research Hub</h2>
+            <p class="text-xs text-[#a39587]">Digital Operating Console compiling neural classifications, epigraphy tools, and reinforcement models.</p>
+          </div>
+          <div class="flex items-center gap-3 bg-bronzeGlass border border-bronzeBorder px-4 py-2 rounded">
+            <div class="w-2.5 h-2.5 bg-okGreen rounded-full animate-pulse"></div>
+            <span class="text-[10px] font-mono tracking-widest text-[#a39587] uppercase">System Core Status: Active</span>
+          </div>
+        </div>
+
+        <!-- Globe and Overview Grid -->
+        <div class="grid grid-cols-[1.5fr_1fr] gap-6">
+          <!-- 3D Globe Frame -->
+          <div class="glass-card p-6 rounded relative overflow-hidden h-[340px] flex flex-col justify-between border-bronzeBorder">
+            <div class="z-10">
+              <h4 class="font-serif text-sm font-bold text-archGold uppercase tracking-wider">Historical Trade & Excavation Map</h4>
+              <p class="text-[9px] text-[#a39587] font-mono mt-0.5">Trade arcs (Rome-Egypt-Mesopotamia-Indus Valley-Han China). Click nodes to query references.</p>
+            </div>
+            
+            <div id="globe-3d-viewport" class="absolute inset-0 z-0"></div>
+            <div id="globe-tooltip" class="absolute hidden bg-[#080709]/95 border border-archGold/50 p-3 rounded text-[11px] text-[#f6efe9] z-30 pointer-events-none max-w-xs shadow-2xl font-sans backdrop-blur-md"></div>
+            
+            <div class="z-10 flex justify-between items-end">
+              <span class="text-[9px] font-mono text-[#a39587]">Scale 1 : 1,200,000</span>
+              <div class="bg-black/60 border border-white/5 p-2 px-3 rounded text-[9px] font-mono text-tealLight">
+                Click nodes to launch RAG Search
+              </div>
+            </div>
+          </div>
+
+          <!-- Project Overview & Active Modules -->
+          <div class="flex flex-col gap-4">
+            <div class="glass-card p-5 rounded space-y-2.5 border-bronzeBorder flex-1">
+              <h4 class="font-serif text-xs font-bold text-archGold uppercase tracking-wider">Project Overview</h4>
+              <p class="text-xs text-[#a39587] leading-relaxed">
+                This console consolidates archaeological computational modules. It processes structural text translation, automated timeline visualizations, causal history graph plotting, and utilizes Q-learning rewards to optimize and promote short-term conversational concepts to long-term vector stores.
+              </p>
+            </div>
+            
+            <div class="glass-card p-5 rounded space-y-3 border-bronzeBorder">
+              <h4 class="font-serif text-xs font-bold text-archGold uppercase tracking-wider">Live System Cache Metrics</h4>
+              <div class="grid grid-cols-2 gap-3 text-center">
+                <div class="bg-black/45 border border-white/5 p-2 rounded">
+                  <div class="text-[9px] font-mono text-[#a39587] uppercase">Working Buffer</div>
+                  <div class="text-lg font-bold text-tealLight home-working-cnt">0</div>
+                </div>
+                <div class="bg-black/45 border border-white/5 p-2 rounded">
+                  <div class="text-[9px] font-mono text-[#a39587] uppercase">Consolidated</div>
+                  <div class="text-lg font-bold text-okGreen home-persistent-cnt">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Modules Catalog -->
+        <div class="space-y-4">
+          <h3 class="font-serif text-sm font-bold text-archGold uppercase tracking-wider">Core Analytical Engines</h3>
+          <div class="grid grid-cols-4 gap-4">
+            <div class="glass-card p-4 rounded flex flex-col justify-between h-32 cursor-pointer" onclick="tabChange('chat', document.querySelector('button[onclick*=\'chat\']'))">
+              <div>
+                <i data-lucide="message-square" class="w-4 h-4 text-archGold"></i>
+                <h4 class="text-xs font-serif font-bold text-[#f6efe9] mt-2">Scholar Chat</h4>
+                <p class="text-[10px] text-[#a39587] mt-1">Direct discourse with an AI historical linguist.</p>
+              </div>
+              <span class="text-[9px] font-mono text-tealLight">Open Module &rarr;</span>
+            </div>
+            
+            <div class="glass-card p-4 rounded flex flex-col justify-between h-32 cursor-pointer" onclick="tabChange('qa', document.querySelector('button[onclick*=\'qa\']'))">
+              <div>
+                <i data-lucide="search" class="w-4 h-4 text-archGold"></i>
+                <h4 class="text-xs font-serif font-bold text-[#f6efe9] mt-2">RAG Indexer</h4>
+                <p class="text-[10px] text-[#a39587] mt-1">FAISS-based research document lookup.</p>
+              </div>
+              <span class="text-[9px] font-mono text-tealLight">Open Module &rarr;</span>
+            </div>
+
+            <div class="glass-card p-4 rounded flex flex-col justify-between h-32 cursor-pointer" onclick="tabChange('decipherment', document.querySelector('button[onclick*=\'decipherment\']'))">
+              <div>
+                <i data-lucide="sparkles" class="w-4 h-4 text-archGold"></i>
+                <h4 class="text-xs font-serif font-bold text-[#f6efe9] mt-2">Decipherment Matrix</h4>
+                <p class="text-[10px] text-[#a39587] mt-1">Upgraded infill for damaged scripts.</p>
+              </div>
+              <span class="text-[9px] font-mono text-tealLight">Open Module &rarr;</span>
+            </div>
+
+            <div class="glass-card p-4 rounded flex flex-col justify-between h-32 cursor-pointer" onclick="tabChange('discovery', document.querySelector('button[onclick*=\'discovery\']'))">
+              <div>
+                <i data-lucide="compass" class="w-4 h-4 text-archGold"></i>
+                <h4 class="text-xs font-serif font-bold text-[#f6efe9] mt-2">Discovery Diagnostics</h4>
+                <p class="text-[10px] text-[#a39587] mt-1">Upload images & synthesize reports.</p>
+              </div>
+              <span class="text-[9px] font-mono text-tealLight">Open Module &rarr;</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: SCHOLAR CHAT ==================== -->
+      <section id="viewport-chat" class="viewport-section hidden flex flex-col h-full animate-fadeIn">
+        <div class="px-8 py-4 border-b border-bronzeBorder bg-[#12100e]/30 flex justify-between items-center">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-archGold">AI Archaeologist Scholar Chat</h2>
+            <p class="text-[10px] text-[#a39587]">Connects conversational context, FAISS document contexts, and the RL Memory parameters.</p>
+          </div>
+        </div>
+        
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-8 space-y-6 min-height-0">
+          <div class="flex gap-4">
+            <div class="w-8 h-8 rounded bg-archGold/10 border border-archGold/20 flex items-center justify-center font-serif text-archGold text-xs">AI</div>
+            <div class="flex-1 space-y-2">
+              <div class="bg-bronzeGlass border border-bronzeBorder p-4 rounded text-sm leading-relaxed max-w-2xl">
+                Salutations, researcher. I am the AI Archaeologist Scholar. Ask me any details regarding excavation, scripts, trade channels, or historical transitions. I maintain citation and RL memory context.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-6 border-t border-bronzeBorder bg-[#080709]/90 flex gap-4">
+          <input type="text" id="chat-input" placeholder="Query historical records or test memory parameters..." class="flex-1 bg-black/60 border border-bronzeBorder rounded px-4 py-3 text-sm focus:border-archGold outline-none transition-all" onkeydown="if(event.key==='Enter') sendChatMessage('default', 'chat-input', 'chat-messages')"/>
+          <button onclick="sendChatMessage('default', 'chat-input', 'chat-messages')" class="bg-archGold text-obsidian font-bold px-6 py-3 rounded hover:opacity-90 transition-all font-mono text-xs">Send</button>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: RAG TERMINAL ==================== -->
+      <section id="viewport-qa" class="viewport-section hidden flex flex-col h-full animate-fadeIn">
+        <div class="px-8 py-4 border-b border-bronzeBorder bg-[#12100e]/30">
+          <h2 class="font-serif font-bold text-lg text-archGold">FAISS Semantic Search RAG</h2>
+          <p class="text-[10px] text-[#a39587]">Retrieves matches from vector databases. Upload documents to index them.</p>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-8 space-y-6">
+          <div class="grid grid-cols-[2fr_1fr] gap-6">
+            <!-- Search -->
+            <div class="space-y-4">
+              <div class="relative">
+                <input type="text" id="qa-query-input" placeholder="Query Harappan planning, Ashok's pillars, Roman concrete..." class="w-full bg-black/60 border border-bronzeBorder rounded pl-6 pr-24 py-4 text-sm focus:border-archGold outline-none transition-all"/>
+                <button onclick="sendChatMessage('qa', 'qa-query-input', 'qa-results')" class="absolute right-2 top-2 bg-archGold text-obsidian font-bold px-6 py-2 rounded hover:opacity-90 transition-all text-xs font-mono">Search</button>
+              </div>
+              <div id="qa-results" class="space-y-4"></div>
+            </div>
+            
+            <!-- Custom Vector Ingest -->
+            <div class="glass-card p-6 rounded h-fit space-y-4 border border-dashed border-bronzeBorder">
+              <h4 class="font-serif text-sm text-archGold">Expand RAG Knowledge Base</h4>
+              <div class="space-y-3">
+                <input type="file" id="manuscript-file" class="hidden" onchange="uploadManuscript()"/>
+                <button onclick="document.getElementById('manuscript-file').click()" class="w-full bg-transparent hover:bg-white/5 border border-bronzeBorder text-[#f6efe9] py-2.5 rounded transition-all flex items-center justify-center gap-2 text-xs">
+                  <i data-lucide="upload" class="w-4 h-4 text-archGold"></i>
+                  <span class="font-mono">Select Document (.txt)</span>
+                </button>
+                <div id="upload-status" class="text-[10px] font-mono text-[#a39587] text-center">No file queued</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: COMPARISON ==================== -->
+      <section id="viewport-comparison" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Civilization Comparison Engine</h2>
+          <p class="text-xs text-[#a39587]">Side-by-side matrices contrasting governance, timeline, and cultural scorecards.</p>
+        </div>
+
+        <div class="flex gap-4 items-center bg-black/35 p-4 rounded border border-bronzeBorder">
+          <div class="flex-1 space-y-1.5">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Civilization A</label>
+            <select id="civ1-select" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs outline-none focus:border-archGold text-archGold">
+              <option value="maurya">Maurya Empire</option>
+              <option value="gupta">Gupta Empire</option>
+              <option value="roman">Roman Empire</option>
+              <option value="mesopotamia">Mesopotamian Civilizations</option>
+              <option value="egypt">Ancient Egypt</option>
+              <option value="indus valley">Indus Valley Civilization</option>
+              <option value="greece">Ancient Greece</option>
+              <option value="china">Ancient China</option>
+            </select>
+          </div>
+          <div class="text-archGold font-serif px-2 text-sm">VS</div>
+          <div class="flex-1 space-y-1.5">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Civilization B</label>
+            <select id="civ2-select" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs outline-none focus:border-archGold text-archGold">
+              <option value="roman">Roman Empire</option>
+              <option value="maurya">Maurya Empire</option>
+              <option value="gupta">Gupta Empire</option>
+              <option value="mesopotamia">Mesopotamian Civilizations</option>
+              <option value="egypt">Ancient Egypt</option>
+              <option value="indus valley">Indus Valley Civilization</option>
+              <option value="greece">Ancient Greece</option>
+              <option value="china">Ancient China</option>
+            </select>
+          </div>
+          <button onclick="triggerComparison()" class="bg-archGold text-obsidian font-bold h-9 px-6 rounded transition-all mt-5 font-mono text-xs">Compare</button>
+        </div>
+
+        <!-- Dynamic Results Panel -->
+        <div id="comparison-results" class="space-y-6"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: MUSEUM ==================== -->
+      <section id="viewport-museum" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Virtual Museum Guide</h2>
+          <p class="text-xs text-[#a39587]">Examine physical compositions, discovery notes, and query AI curator commentaries.</p>
+        </div>
+
+        <div class="flex gap-4 items-center bg-black/35 p-4 rounded border border-bronzeBorder">
+          <div class="flex-1 relative">
+            <input type="text" id="museum-search-input" oninput="filterMuseumCatalog()" placeholder="Search exhibits (e.g. bronze, steatite)..." class="w-full bg-black/60 border border-bronzeBorder rounded pl-10 pr-4 py-2.5 text-xs focus:border-archGold outline-none transition-all"/>
+            <i data-lucide="search" class="w-4 h-4 text-[#a39587] absolute left-3 top-3"></i>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4" id="exhibits-catalog-grid"></div>
+        <div id="exhibit-inspection-view" class="pt-4"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: REASONING ==================== -->
+      <section id="viewport-reasoning" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Causal Historical Reasoning</h2>
+          <p class="text-xs text-[#a39587]">Trace historical domino effects, collapses, or dynamic explanations of historical crises.</p>
+        </div>
+
+        <div class="flex gap-4 bg-black/30 p-4 rounded border border-bronzeBorder">
+          <div class="flex-1 space-y-1.5">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Query Scenario ("Why did...")</label>
+            <input type="text" id="reasoning-query-input" placeholder="e.g., Why did the Bronze Age collapse? / Why did Rome fall?" class="w-full bg-black border border-bronzeBorder rounded p-2.5 text-xs outline-none focus:border-archGold text-archGold font-mono"/>
+          </div>
+          <button onclick="triggerReasoning()" class="bg-archGold text-obsidian font-bold h-9 px-6 rounded transition-all mt-5 font-mono text-xs">Analyze</button>
+        </div>
+
+        <div id="reasoning-results"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: DECIPHERMENT ==================== -->
+      <section id="viewport-decipherment" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Language Decipherment Matrix</h2>
+          <p class="text-xs text-[#a39587]">Predict characters and missing lemmas from damaged stone inscriptions. Use dots (.) for missing letters and blanks (____) for word infills.</p>
+        </div>
+
+        <div class="glass-card p-6 rounded space-y-4">
+          <div class="space-y-2">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Damaged Fragment Input</label>
+            <input type="text" id="reconstruct-input" placeholder="Enter fragment (e.g. h...a..a s..l or The king ____ the temple)..." class="w-full bg-black border border-bronzeBorder rounded p-3 text-xs focus:border-archGold outline-none font-mono"/>
+          </div>
+          <div class="text-[11px] text-[#a39587] flex gap-2 items-center">
+            <span>Presets:</span>
+            <button onclick="setReconstructPreset('h...a..a s..l')" class="bg-[#181411] border border-bronzeBorder px-2 py-0.5 rounded hover:text-archGold transition-all font-mono">h...a..a s..l</button>
+            <button onclick="setReconstructPreset('e...t o. a..o.a')" class="bg-[#181411] border border-bronzeBorder px-2 py-0.5 rounded hover:text-archGold transition-all font-mono">e...t o. a..o.a</button>
+            <button onclick="setReconstructPreset('The king ____ the temple')" class="bg-[#181411] border border-bronzeBorder px-2 py-0.5 rounded hover:text-archGold transition-all font-mono">The king ____ the temple</button>
+          </div>
+          <button onclick="sendChatMessage('reconstruction', 'reconstruct-input', 'reconstruct-results')" class="w-full bg-archGold text-obsidian font-bold py-2.5 rounded transition-all font-mono text-xs">Execute Epigraphic Reconstruction</button>
+        </div>
+        <div id="reconstruct-results" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: DISCOVERY ANALYZER (WITH VISION) ==================== -->
+      <section id="viewport-discovery" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Discovery & Vision Diagnostic Net</h2>
+          <p class="text-xs text-[#a39587]">Upload site artifact photos to run custom vision nets AND enter excavation parameters to produce consolidated research dossiers.</p>
+        </div>
+
+        <div class="grid grid-cols-[1fr_1.5fr] gap-6">
+          <!-- Left: Image Upload & Diagnostics -->
+          <div class="space-y-4">
+            <div id="discovery-dropzone" class="glass-card p-6 rounded border border-dashed border-bronzeBorder hover:border-archGold/50 transition-all flex flex-col items-center justify-center text-center cursor-pointer min-h-[160px]" onclick="document.getElementById('discovery-image-file').click()">
+              <input type="file" id="discovery-image-file" class="hidden" accept="image/*" onchange="handleDiscoveryImageSelect()"/>
+              <i data-lucide="image" class="w-8 h-8 text-archGold mb-2"></i>
+              <span class="text-[10px] font-mono font-bold text-[#f6efe9] block">SELECT / DROP ARTIFACT PHOTO</span>
+              <span id="discovery-image-status" class="text-[9px] text-[#a39587] mt-1 font-mono">No image loaded</span>
+            </div>
+            
+            <div id="discovery-image-preview-container" class="hidden relative rounded overflow-hidden bg-black/60 border border-bronzeBorder p-2 text-center">
+              <img id="discovery-image-preview" class="max-h-32 max-w-full object-contain mx-auto rounded" src=""/>
+              <div class="mt-2 flex gap-2">
+                <button id="discovery-classify-btn" onclick="runImageClassification()" class="flex-1 bg-archGold/10 hover:bg-archGold/25 text-archGold border border-archGold/30 py-1.5 rounded text-[10px] font-mono transition-all">Run Classifier Net</button>
+                <button onclick="clearDiscoveryImage(event)" class="text-[9px] font-mono text-warnRed border border-red-950/35 px-2 rounded hover:underline">Clear</button>
+              </div>
+            </div>
+
+            <!-- Classification Results Box -->
+            <div id="discovery-vision-output" class="glass-card p-4 rounded border-bronzeBorder hidden space-y-2">
+              <div class="flex justify-between items-center text-[10px] font-mono border-b border-white/5 pb-2">
+                <span class="text-archGold font-bold">TensorFlow Diagnostic</span>
+                <span class="text-okGreen font-bold bg-okGreen/5 border border-okGreen/20 px-2 rounded">Sigmoid Out</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span class="text-[#a39587] text-[9px] block">CLASSIFIED AS</span>
+                  <span id="disc-pred-class" class="font-serif font-bold uppercase text-archGold">-</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[#a39587] text-[9px] block">CONFIDENCE</span>
+                  <span id="disc-pred-conf" class="font-mono font-bold text-tealLight">-</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Textual parameters -->
+          <div class="glass-card p-6 rounded space-y-4 border-bronzeBorder h-fit">
+            <h4 class="font-serif text-xs font-bold text-archGold uppercase tracking-wider">Excavation Log Parameters</h4>
+            
+            <div class="space-y-3">
+              <div class="space-y-1.5">
+                <label class="block text-[10px] font-mono text-[#a39587] uppercase">Artifact Description</label>
+                <textarea id="disc-desc" placeholder="e.g. Small clay cylinder with engravings resembling standard weights." class="w-full h-20 bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none resize-none font-mono"></textarea>
+              </div>
+              
+              <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                  <label class="block text-[10px] font-mono text-[#a39587] uppercase">Trench / Depth</label>
+                  <input type="text" id="disc-notes" placeholder="e.g. Trench 4B, 2.4 meters depth" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none font-mono"/>
+                </div>
+                <div class="space-y-1.5">
+                  <label class="block text-[10px] font-mono text-[#a39587] uppercase">Contextual Clues</label>
+                  <input type="text" id="disc-clues" placeholder="e.g. Near copper beads" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none font-mono"/>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="triggerDiscoveryAnalysis()" class="w-full bg-archGold text-obsidian font-bold py-2.5 rounded transition-all font-mono text-xs">Generate Consolidated Dossier</button>
+          </div>
+        </div>
+
+        <div id="discovery-results" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: ANCIENT LANGUAGE ASSISTANT ==================== -->
+      <section id="viewport-ancient-languages" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Ancient Language Assistant</h2>
+          <p class="text-xs text-[#a39587]">Translate, interpret, and explain classical texts using Hugging Face sequence models and academic lexical fallbacks.</p>
+        </div>
+
+        <div class="glass-card p-6 rounded space-y-4 border-bronzeBorder">
+          <div class="grid grid-cols-[1fr_2fr] gap-4">
+            <div class="space-y-1.5">
+              <label class="block text-[10px] font-mono text-[#a39587] uppercase font-bold">Select Language</label>
+              <select id="lang-select" class="w-full bg-black border border-bronzeBorder rounded p-2.5 text-xs text-archGold font-mono outline-none focus:border-archGold">
+                <option value="latin">Latin (Helsinki-NLP model)</option>
+                <option value="greek">Ancient Greek (Helsinki-NLP model)</option>
+                <option value="sanskrit">Sanskrit (Dictionary Fallback)</option>
+                <option value="prakrit">Prakrit (Dictionary Fallback)</option>
+                <option value="pali">Pali (Dictionary Fallback)</option>
+              </select>
+            </div>
+            
+            <div class="space-y-1.5">
+              <label class="block text-[10px] font-mono text-[#a39587] uppercase font-bold">Ancient Text Input</label>
+              <input type="text" id="lang-text-input" placeholder="e.g. Amor vincit omnia" class="w-full bg-black border border-bronzeBorder rounded p-2.5 text-xs focus:border-archGold outline-none font-serif text-[#f6efe9]"/>
+            </div>
+          </div>
+          
+          <button onclick="triggerAncientLanguage()" class="w-full bg-archGold text-obsidian font-bold py-2.5 rounded transition-all font-mono text-xs">Translate & Analyze Script</button>
+        </div>
+
+        <div id="lang-results"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: EVOLUTION ANALYZER ==================== -->
+      <section id="viewport-evolution" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Cultural Evolution Pathways</h2>
+          <p class="text-xs text-[#a39587]">Chart stages of development across critical cultural, political, or technical metrics.</p>
+        </div>
+
+        <div class="flex gap-4 items-center bg-black/35 p-4 rounded border border-bronzeBorder">
+          <div class="flex-1 space-y-1.5">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Evolution Category</label>
+            <select id="evolution-category" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs outline-none focus:border-archGold text-archGold">
+              <option value="Language">Language & Writing</option>
+              <option value="Religion">Religion & Rituals</option>
+              <option value="Trade">Trade Networks & Currency</option>
+              <option value="Governance">Governance & Administration</option>
+              <option value="Technology">Technological/Metallurgical Craft</option>
+            </select>
+          </div>
+          <div class="flex-1 space-y-1.5">
+            <label class="block text-[10px] font-mono text-[#a39587] uppercase">Civilization/Subject</label>
+            <input type="text" id="evolution-subject" placeholder="e.g. Ancient India / Mesopotamia / Roman Empire" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none text-archGold font-mono"/>
+          </div>
+          <button onclick="triggerEvolutionAnalysis()" class="bg-archGold text-obsidian font-bold h-9 px-6 rounded transition-all mt-5 font-mono text-xs">Generate Pathway</button>
+        </div>
+
+        <div id="evolution-results"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: HISTORICAL PERSONAS ==================== -->
+      <section id="viewport-persona" class="viewport-section hidden flex flex-col h-full animate-fadeIn">
+        <div class="px-8 py-4 border-b border-bronzeBorder bg-[#12100e]/30 flex justify-between items-center flex-shrink-0">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-archGold text-left">Historical Persona Mode</h2>
+            <p class="text-[10px] text-[#a39587]">Engage in dialogues grounded in primary source evidence with historical figures.</p>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-hidden grid grid-cols-[300px_1fr] min-h-0">
+          <!-- Left: Persona Cards Grid -->
+          <div class="border-r border-bronzeBorder bg-[#080709]/95 overflow-y-auto no-scrollbar p-6 space-y-4 flex flex-col justify-between">
+            <div class="space-y-3">
+              <h4 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase mb-2">Select Persona</h4>
+              <div class="space-y-2" id="persona-cards-container">
+                <!-- ashoka -->
+                <div onclick="selectPersona('ashoka', this)" class="persona-card active glass-card p-3 rounded cursor-pointer border-l-2 border-archGold">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Emperor Ashoka</span>
+                    <span class="text-[8px] font-mono text-archGold uppercase bg-archGold/5 border border-archGold/20 px-1.5 rounded">Maurya</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 268 – 232 BCE. Buddhism & Dharma promoter.</p>
+                </div>
+                <!-- chanakya -->
+                <div onclick="selectPersona('chanakya', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Chanakya (Kautilya)</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Maurya</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 350 – 275 BCE. Master of political realism.</p>
+                </div>
+                <!-- roman_senator -->
+                <div onclick="selectPersona('roman_senator', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Roman Senator</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Rome</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 1st Century BCE. Republic advocate.</p>
+                </div>
+                <!-- egyptian_scribe -->
+                <div onclick="selectPersona('egyptian_scribe', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Egyptian Scribe</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Egypt</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 1300 BCE. Administrative order & Ma'at.</p>
+                </div>
+                <!-- greek_philosopher -->
+                <div onclick="selectPersona('greek_philosopher', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Greek Philosopher</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Greece</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 4th Century BCE. Socratic inquirer.</p>
+                </div>
+                <!-- indus_merchant -->
+                <div onclick="selectPersona('indus_merchant', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Indus Merchant</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Harappan</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 2300 BCE. Maritime exporter.</p>
+                </div>
+                <!-- medieval_scholar -->
+                <div onclick="selectPersona('medieval_scholar', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Medieval Scholar</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">European</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 1200 CE. Scholastic synthesis scholar.</p>
+                </div>
+                <!-- silk_road_trader -->
+                <div onclick="selectPersona('silk_road_trader', this)" class="persona-card glass-card p-3 rounded cursor-pointer border-l-2 border-transparent">
+                  <div class="flex justify-between items-center">
+                    <span class="font-serif font-bold text-xs text-[#f6efe9]">Silk Road Trader</span>
+                    <span class="text-[8px] font-mono text-[#a39587] uppercase bg-white/5 border border-white/10 px-1.5 rounded">Sogdian</span>
+                  </div>
+                  <p class="text-[10px] text-[#a39587] mt-1 text-left">c. 200 CE. Sogdian merchant.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Chat environment and Figure Dossier -->
+          <div class="flex flex-col h-full bg-[#030304]/60 overflow-hidden relative border-r border-bronzeBorder">
+            
+            <!-- Top Controls: Choose Dialogue Mode -->
+            <div class="px-6 py-3 border-b border-bronzeBorder bg-black/40 flex justify-between items-center flex-shrink-0">
+              <div class="flex items-center gap-3">
+                <span class="text-xs text-[#a39587] font-mono">Dialogue Mode:</span>
+                <div class="flex items-center gap-1 text-[11px] font-mono">
+                  <button onclick="selectPersonaMode('speak_like', this)" class="persona-mode-btn bg-archGold text-obsidian font-bold px-3 py-1 rounded transition-all">Speak Like Persona</button>
+                  <button onclick="selectPersonaMode('explain', this)" class="persona-mode-btn bg-black/40 text-[#a39587] hover:text-archGold px-3 py-1 rounded transition-all">Modern Explanation</button>
+                  <button onclick="selectPersonaMode('compare', this)" class="persona-mode-btn bg-black/40 text-[#a39587] hover:text-archGold px-3 py-1 rounded transition-all">Compare with Present</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dialogue Area + Right Dossier Overlay -->
+            <div class="flex-1 overflow-hidden grid grid-cols-[1fr_300px]">
+              
+              <!-- Chat Logs -->
+              <div class="flex flex-col h-full overflow-hidden">
+                <div id="persona-chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4 min-height-0">
+                  <!-- Initial message will be inserted here dynamically -->
+                </div>
+                
+                <!-- Suggestions -->
+                <div class="px-6 py-2 border-t border-white/5 bg-black/25 flex flex-wrap gap-2 items-center flex-shrink-0">
+                  <span class="text-[9px] font-mono text-[#a39587] uppercase">Ask:</span>
+                  <div id="persona-quick-chips" class="flex flex-wrap gap-1.5">
+                    <!-- quick suggestion chips -->
+                  </div>
+                </div>
+
+                <!-- Chat Input bar -->
+                <div class="p-4 border-t border-bronzeBorder bg-[#080709]/95 flex gap-3 flex-shrink-0">
+                  <input type="text" id="persona-chat-input" placeholder="Question this historical figure on their legacy..." class="flex-1 bg-black/60 border border-bronzeBorder rounded px-4 py-2.5 text-sm focus:border-archGold outline-none transition-all" onkeydown="if(event.key==='Enter') sendPersonaMessage()"/>
+                  <button onclick="sendPersonaMessage()" class="bg-archGold text-obsidian font-bold px-5 py-2.5 rounded hover:opacity-90 transition-all font-mono text-xs">Query</button>
+                </div>
+              </div>
+
+              <!-- Figure Dossier Inspector -->
+              <div class="border-l border-bronzeBorder bg-black/35 p-6 overflow-y-auto no-scrollbar space-y-5 flex flex-col justify-between">
+                <div class="space-y-4">
+                  <h4 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase border-b border-white/5 pb-2 text-left">Academic Dossier</h4>
+                  
+                  <div id="persona-dossier-loader" class="hidden text-center py-8 text-[#a39587] font-mono text-xs animate-pulse">Consulting historical records...</div>
+                  
+                  <div id="persona-dossier-content" class="space-y-4">
+                    <div>
+                      <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Current Figure</span>
+                      <span id="dossier-name" class="font-serif text-base font-bold text-archGold block text-left">Emperor Ashoka</span>
+                    </div>
+                    <div>
+                      <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Civilization & Era</span>
+                      <span id="dossier-civ-era" class="text-xs text-[#f6efe9] block text-left">Mauryan Empire // c. 268 – 232 BCE</span>
+                    </div>
+                    <div>
+                      <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Surviving Evidence / Sources</span>
+                      <div id="dossier-sources" class="flex flex-wrap gap-1.5 mt-1">
+                        <span class="bg-black/50 border border-white/5 px-2 py-0.5 rounded font-mono text-[9px] text-tealLight">Rock Edict XII</span>
+                      </div>
+                    </div>
+                    <div>
+                      <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Reliability Index</span>
+                      <span id="dossier-reliability" class="text-xs font-mono font-bold text-okGreen flex items-center gap-1"><i data-lucide="shield" class="w-3.5 h-3.5"></i> High</span>
+                    </div>
+                    <div class="border-t border-white/5 pt-3">
+                      <span class="text-[9px] font-mono text-tealLight block uppercase text-left">Academic Curator Notes</span>
+                      <p id="dossier-notes" class="text-xs text-[#a39587] leading-relaxed mt-1 text-left">Grounded in surviving edicts outlining dharma codes and diplomatic emissaries.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: KNOWLEDGE GRAPH EXPLORER ==================== -->
+      <section id="viewport-graph" class="viewport-section hidden flex flex-col h-full animate-fadeIn">
+        <div class="px-8 py-4 border-b border-bronzeBorder bg-[#12100e]/30 flex justify-between items-center flex-shrink-0">
+          <div>
+            <h2 class="font-serif font-bold text-lg text-archGold text-left">Knowledge Graph Explorer</h2>
+            <p class="text-[10px] text-[#a39587]">Interactive force-directed model mapping cross-civilization structures, trade networks, and linguistic nodes.</p>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-hidden grid grid-cols-[1fr_320px] min-h-0">
+          <!-- Left: Force Directed Canvas & Search -->
+          <div class="flex flex-col h-full relative overflow-hidden bg-black/20 border-r border-bronzeBorder">
+            <!-- Top Controls: Entity Search and Presets -->
+            <div class="p-4 bg-[#080709]/95 border-b border-bronzeBorder flex flex-wrap gap-4 items-center justify-between z-10">
+              <div class="flex items-center gap-2 flex-1 max-w-md">
+                <input type="text" id="graph-search-input" placeholder="Query historical entity (e.g., Harappa, Roman Empire)..." class="flex-1 bg-black/60 border border-bronzeBorder rounded px-3.5 py-1.5 text-xs focus:border-archGold outline-none transition-all font-mono" onkeydown="if(event.key==='Enter') executeGraphQuery()"/>
+                <button onclick="executeGraphQuery()" class="bg-archGold text-obsidian font-bold px-4 py-1.5 rounded hover:opacity-90 transition-all font-mono text-xs">Build Graph</button>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] font-mono">
+                <span class="text-[#a39587]">Presets:</span>
+                <button onclick="loadGraphPreset('ashoka')" class="bg-[#181411] hover:text-archGold border border-bronzeBorder/30 px-2 py-1 rounded transition-all font-bold">Ashoka</button>
+                <button onclick="loadGraphPreset('mohenjo-daro')" class="bg-[#181411] hover:text-archGold border border-bronzeBorder/30 px-2 py-1 rounded transition-all font-bold">Mohenjo-daro</button>
+                <button onclick="loadGraphPreset('roman empire')" class="bg-[#181411] hover:text-archGold border border-bronzeBorder/30 px-2 py-1 rounded transition-all font-bold">Roman Empire</button>
+                <button onclick="loadGraphPreset('sanskrit')" class="bg-[#181411] hover:text-archGold border border-bronzeBorder/30 px-2 py-1 rounded transition-all font-bold">Sanskrit</button>
+              </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 relative bg-[#030304]">
+              <canvas id="graph-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+              <!-- Legend overlay -->
+              <div class="absolute bottom-4 left-4 bg-[#080709]/90 border border-bronzeBorder p-3 rounded text-[9px] font-mono space-y-1 z-10 shadow-xl backdrop-blur-md">
+                <div class="text-[#a39587] font-bold uppercase tracking-wider mb-1.5 text-left">Node Class Legend</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#ffd166]"></span> PERSON</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#33b5e5]"></span> PLACE</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#d4af37]"></span> CIVILIZATION</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#85e3b2]"></span> ARTIFACT</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#ff8b8b]"></span> EVENT</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#a39587]"></span> LANGUAGE</div>
+              </div>
+              
+              <!-- Mouse prompt overlay -->
+              <div class="absolute bottom-4 right-4 bg-black/60 border border-white/5 p-2 px-3 rounded text-[9px] font-mono text-[#a39587] z-10">
+                Drag nodes to organize • Mouse wheel to Zoom • Drag canvas to Pan • Click node to inspect
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Detailed Node Dossier Inspector -->
+          <div class="bg-black/35 p-6 overflow-y-auto no-scrollbar space-y-5 flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex justify-between items-center border-b border-white/5 pb-2">
+                <h4 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase text-left">Node Inspector</h4>
+                <span class="text-[9px] font-mono text-[#a39587] bg-white/5 border border-white/10 px-1.5 py-0.5 rounded">Dossier Log</span>
+              </div>
+              
+              <div id="graph-inspector-loader" class="hidden text-center py-10 text-[#a39587] font-mono text-xs animate-pulse">Resolving archaeological dossier...</div>
+              
+              <div id="graph-inspector-default" class="text-center py-12 text-[#a39587] text-xs font-mono italic">
+                <i data-lucide="info" class="w-6 h-6 text-archGold mx-auto mb-2 animate-bounce"></i>
+                Select any node on the force canvas to display its scholarly significance, active timeline range, and cultural legacy.
+              </div>
+
+              <div id="graph-inspector-content" class="hidden space-y-4 animate-fadeIn">
+                <div>
+                  <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Target Entity</span>
+                  <span id="inspect-label" class="font-serif text-lg font-bold text-archGold block text-left">-</span>
+                </div>
+                <div>
+                  <span class="text-[9px] font-mono text-[#a39587] block uppercase text-left">Era / Active Chronology</span>
+                  <span id="inspect-timeline" class="text-xs text-[#f6efe9] font-mono block text-left">-</span>
+                </div>
+                <div class="border-t border-white/5 pt-3">
+                  <span class="text-[9px] font-mono text-tealLight block uppercase text-left">Historical Significance</span>
+                  <p id="inspect-significance" class="text-xs text-[#a39587] leading-relaxed mt-1 text-left">-</p>
+                </div>
+                <div>
+                  <span class="text-[9px] font-mono text-[#ffd166] block uppercase text-left">Long-Term Cultural Impact</span>
+                  <p id="inspect-impact" class="text-xs text-[#a39587] leading-relaxed mt-1 text-left">-</p>
+                </div>
+                <div>
+                  <span class="text-[9px] font-mono text-okGreen block uppercase text-left">Related Archaeological Sites/Figures</span>
+                  <div id="inspect-related" class="flex flex-wrap gap-1.5 mt-1.5">
+                    <!-- filled by script -->
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: TIMELINE ==================== -->
+      <section id="viewport-timeline" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Interactive Chronology Timeline</h2>
+          <p class="text-xs text-[#a39587]">Contrast empires timelines side-by-side using horizontal Gantt visualizations.</p>
+        </div>
+
+        <div class="flex gap-2 text-xs font-mono">
+          <button id="tl-btn-all" onclick="filterTimeline('all', this)" class="bg-archGold text-obsidian font-bold px-3 py-1.5 rounded transition-all">All Eras</button>
+          <button id="tl-btn-bronze" onclick="filterTimeline('bronze', this)" class="bg-[#12100e] text-[#a39587] hover:text-archGold border border-bronzeBorder px-3 py-1.5 rounded transition-all">Bronze (Pre-1000 BCE)</button>
+          <button id="tl-btn-iron" onclick="filterTimeline('iron', this)" class="bg-[#12100e] text-[#a39587] hover:text-archGold border border-bronzeBorder px-3 py-1.5 rounded transition-all">Classical (Post-1000 BCE)</button>
+        </div>
+
+        <div class="glass-card p-5 rounded">
+          <div class="h-60 relative">
+            <canvas id="timeline-chart" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="relative border-l-2 border-archGold/20 pl-6 space-y-8 py-4" id="timeline-list"></div>
+      </section>
+
+      <!-- ==================== VIEWPORT: RESEARCH WORKSPACE ==================== -->
+      <section id="viewport-workspace" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">AI Research Workspace</h2>
+          <p class="text-xs text-[#a39587]">Document field notes, comparisons, and export findings as JSON, MD, or PDF.</p>
+        </div>
+
+        <div class="grid grid-cols-[1fr_2fr] gap-6">
+          <!-- Left Notes Directory -->
+          <div class="space-y-3">
+            <button onclick="createNewNote()" class="w-full bg-archGold/10 hover:bg-archGold/25 text-archGold font-bold py-2.5 rounded border border-archGold/30 transition-all font-mono text-xs flex items-center justify-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Create Note</span>
+            </button>
+            <div id="notes-list-container" class="space-y-2 max-h-[400px] overflow-y-auto no-scrollbar"></div>
+          </div>
+
+          <!-- Right Note Editor -->
+          <div class="glass-card p-6 rounded space-y-4 h-fit border border-bronzeBorder">
+            <input type="hidden" id="note-id" value="new"/>
+            <div class="space-y-1.5">
+              <label class="block text-[9px] font-mono text-[#a39587] uppercase">Note Title</label>
+              <input type="text" id="note-title" placeholder="Enter note title..." class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none text-[#f6efe9] font-serif font-bold"/>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-[9px] font-mono text-[#a39587] uppercase">Tags (comma-separated)</label>
+              <input type="text" id="note-tags" placeholder="e.g. excavation, harappa, metal" class="w-full bg-black border border-bronzeBorder rounded p-2 text-xs focus:border-archGold outline-none text-[#f6efe9] font-mono"/>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-[9px] font-mono text-[#a39587] uppercase">Research Content</label>
+              <textarea id="note-content" placeholder="Paste generated comparison tables, translations, and findings here..." class="w-full h-48 bg-black border border-bronzeBorder rounded p-3 text-xs focus:border-archGold outline-none resize-none text-[#f6efe9] font-sans leading-relaxed"></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="saveCurrentNote()" class="flex-1 bg-archGold text-obsidian font-bold py-2 rounded hover:opacity-90 transition-all text-xs font-mono">Save Note</button>
+              <button onclick="deleteCurrentNote()" class="bg-red-950/20 hover:bg-red-950/50 text-[#ff8b8b] border border-red-900/40 px-4 py-2 rounded transition-all text-xs font-mono">Delete</button>
+            </div>
+            
+            <div class="border-t border-white/5 pt-4 space-y-2">
+              <h5 class="text-[9px] font-mono text-[#a39587] uppercase tracking-wider">Export Document</h5>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="triggerExport('pdf')" class="bg-black/50 hover:bg-black border border-bronzeBorder text-[#f6efe9] py-1.5 rounded transition-all text-[10px] font-mono">PDF</button>
+                <button onclick="triggerExport('markdown')" class="bg-black/50 hover:bg-black border border-bronzeBorder text-[#f6efe9] py-1.5 rounded transition-all text-[10px] font-mono">Markdown</button>
+                <button onclick="triggerExport('json')" class="bg-black/50 hover:bg-black border border-bronzeBorder text-[#f6efe9] py-1.5 rounded transition-all text-[10px] font-mono">JSON</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: MEMORY DASHBOARD (SPLIT LAYOUT) ==================== -->
+      <section id="viewport-rl-dashboard" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">Q-Learning Consolidation Dashboard</h2>
+          <p class="text-xs text-[#a39587]">Examine policy estimations, Q-value bin weights, and consolidation reward curves.</p>
+        </div>
+
+        <div class="grid grid-cols-[1.8fr_1.2fr] gap-6">
+          <!-- Left: Charts and Stats -->
+          <div class="space-y-6">
+            <div class="grid grid-cols-3 gap-4">
+              <div class="glass-card p-4 rounded text-center">
+                <div class="text-[9px] font-mono text-[#a39587] mb-1">Total Steps</div>
+                <div class="text-2xl font-bold font-mono text-archGold" id="rl-steps">0</div>
+              </div>
+              <div class="glass-card p-4 rounded text-center">
+                <div class="text-[9px] font-mono text-[#a39587] mb-1">Exploration Rate (&epsilon;)</div>
+                <div class="text-2xl font-bold font-mono text-tealLight" id="rl-epsilon">0.3000</div>
+              </div>
+              <div class="glass-card p-4 rounded text-center">
+                <div class="text-[9px] font-mono text-[#a39587] mb-1">Average Reward</div>
+                <div class="text-2xl font-bold font-mono text-okGreen" id="rl-reward">—</div>
+              </div>
+            </div>
+
+            <!-- Chart Grid -->
+            <div class="grid grid-cols-1 gap-4">
+              <div class="glass-card p-4 rounded h-60 flex flex-col justify-between">
+                <h4 class="text-xs font-bold text-[#a39587] uppercase tracking-wider mb-2 font-serif">Action Frequencies (Working Memory)</h4>
+                <div class="relative flex-1">
+                  <canvas id="q-agent-chart" class="w-full h-full"></canvas>
+                </div>
+              </div>
+              <div class="glass-card p-4 rounded h-60 flex flex-col justify-between">
+                <h4 class="text-xs font-bold text-[#a39587] uppercase tracking-wider mb-2 font-serif">Agent Performance Curve</h4>
+                <div class="relative flex-1">
+                  <canvas id="agent-performance-chart" class="w-full h-full"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Relocated Live Memory Monitor -->
+          <div class="glass-card p-5 rounded border border-bronzeBorder flex flex-col justify-between h-[520px] overflow-hidden bg-[#080709]/90">
+            <!-- Section A: Working Memory List -->
+            <div class="border-b border-white/5 pb-4 flex-1 flex flex-col min-h-0">
+              <h3 class="font-serif text-[10px] text-archGold tracking-[0.25em] uppercase mb-3">Working Memory Buffer</h3>
+              <div class="flex-1 overflow-y-auto no-scrollbar space-y-2.5" id="workingMemoryList">
+                <p class="text-xs text-[#a39587] italic">No active concept logs in buffer.</p>
+              </div>
+            </div>
+
+            <!-- Section B: Persistent Memory Grid -->
+            <div class="border-b border-white/5 py-4 h-40 flex flex-col min-h-0">
+              <h3 class="font-serif text-[10px] text-tealLight tracking-[0.25em] uppercase mb-3">Persistent Storage</h3>
+              <div class="flex-1 overflow-y-auto no-scrollbar space-y-2" id="persistentMemoryList">
+                <p class="text-xs text-[#a39587] italic">No consolidated memories.</p>
+              </div>
+            </div>
+
+            <!-- Section C: Active Decisions Log -->
+            <div class="pt-4 h-40 flex flex-col min-h-0">
+              <h3 class="font-serif text-[10px] text-okGreen tracking-[0.25em] uppercase mb-3">Consolidation Decisions</h3>
+              <div class="flex-1 overflow-y-auto no-scrollbar space-y-2" id="decisionLogList">
+                <p class="text-xs text-[#a39587] italic font-mono text-center pt-4">Awaiting consolidation loops...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEWPORT: HELP CENTER ==================== -->
+      <section id="viewport-help" class="viewport-section hidden p-8 space-y-6 animate-fadeIn">
+        <div class="space-y-1">
+          <h2 class="font-serif font-bold text-lg text-archGold">AI Archaeology Help Center</h2>
+          <p class="text-xs text-[#a39587]">Learn the purpose, usage parameters, and expected results of all system modules.</p>
+        </div>
+
+        <div class="space-y-3" id="help-accordion-container">
+          <!-- Dynamic accordions will be loaded here by script -->
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- ==================== FRONTEND CONTROLLER JAVASCRIPT ==================== -->
+  <script>
+    const API_URL = window.location.protocol === 'file:' ? 'http://127.0.0.1:5001' : window.location.origin;
+    let activeTab = "home";
+    let qChartInstance = null;
+    let perfChartInstance = null;
+    let timelineChartInstance = null;
+    let radarChartInstance = null;
+    let agentHistory = { steps: [], rewards: [], epsilons: [] };
+    let currentNotes = [];
+    
+    // Help Accordions Data
+    const HELP_ITEMS = [
+      { name: "Scholar Chat", purpose: "Scholarly interactive dialogue using LLaMA models and FAISS retrieval weights.", usage: "Type any question about archaeology, scripts, or excavation sites.", output: "Direct conversational scholarly responses referencing memory." },
+      { name: "Historical QA (RAG)", purpose: "Queries the FAISS semantic vector knowledge base to find matching documents and references.", usage: "Search for specific structures like 'Harappan town planning' or 'Ashoka pillars'.", output: "Answers cited with document bracket tags ([1], [2]) alongside match scores." },
+      { name: "Museum Guide", purpose: "Access catalog metrics (period, material, discovery site) and generate curator commentary.", usage: "Select an exhibit card from the grid to inspect details and hear a commentary.", output: "Exhibit files showing compositions, related artifacts, and audio commentaries." },
+      { name: "Civilization Comparison", purpose: "Compare scores and metrics of key civilizations (governance, tech, culture) side-by-side.", usage: "Choose two civilizations and click 'Compare' to plot scores on a radar chart.", output: "AI-generated comparison summaries, comparative score matrices, and radar charts." },
+      { name: "Historical Reasoning", purpose: "Plot cause-and-effect graphs outlining major historical crisis timelines.", usage: "Query scenarios like 'Why did the Bronze Age collapse?' or 'Why did Rome fall?'.", output: "Visual cause-and-effect steps, crisis linkages, and references." },
+      { name: "Lost Language Reconstruction", purpose: "Upgrade epigraphic scripts using character-level decipherment or HuggingFace infill.", usage: "Input text with dots (h...a..a s..l) or word blanks (The king ____ the temple).", output: "Reconstructed sequences, candidate alternatives, confidence, and context." },
+      { name: "Discovery Analyzer", purpose: "Consolidated tool to upload images (running TF net classification) and add excavation logs.", usage: "Upload site photos, describe the trench/depth, and trigger the diagnostics.", output: "Model class prediction (Artifact/Non-Artifact), confidence, and Groq-synthesized reports." },
+      { name: "Timeline Explorer", purpose: "Filter major historical dates and spans side-by-side using bar gantt charts.", usage: "Click filters to separate Bronze Age versus Iron Age eras.", output: "Horizontal timeline spans and chronology summaries." },
+      { name: "Cultural Evolution Analyzer", purpose: "Maps development phases (Language, Trade, Tech) from early roots to peak/decline.", usage: "Specify categories and civilization targets to model structural development.", output: "Chronological evolution stages, catalysts, and explanations." },
+      { name: "Historical Persona Mode", purpose: "Simulate historically-grounded dialogue in multiple academic modes.", usage: "Select a figure like Emperor Ashoka and question them on state policy.", output: "Dialogue in the persona's voice, academic notes, and reliability metrics." },
+      { name: "Knowledge Graph Explorer", purpose: "Interactive force-directed visualization of historical entities and relationships.", usage: "Search for 'Mohenjo-daro' or click graph nodes to inspect detailed dossiers.", output: "Dynamic Canvas-based physics graph and detailed scholarly reviews." },
+      { name: "Research Workspace", purpose: "Create, save, edit field notes, and export studies directly.", usage: "Draft findings in the editor panel and export to PDF, MD, or JSON.", output: "Saved directories of notes and downloadable document exports." },
+      { name: "Artifact Vision Analyzer", purpose: "Merged directly into Discovery & Vision Diagnostics to consolidate text and image workflows.", usage: "Access the unified Discovery tab to upload image parameters.", output: "Image diagnostics integrated with excavation reports." },
+      { name: "RL Memory Engine", purpose: "Monitors Working Memory, Persistent Storage, and Q-learning consolidation parameters.", usage: "View steps, exploration metrics, Q-values, and average reward curves.", output: "Live memory lists, policy action bar charts, and training progression lines." }
+    ];
+
+    // ====================================================
+    // FLAGSHIP FEATURES controllers
+    // ====================================================
+
+    // 1. HISTORICAL PERSONA MODE CONTROLLER
+    let currentPersona = "ashoka";
+    let currentPersonaMode = "speak_like";
+    
+    const PERSONA_DETAILS = {
+      ashoka: { name: "Emperor Ashoka", civ: "Mauryan Empire", era: "c. 268 – 232 BCE", notes: "Grounded in surviving rock and pillar edicts outlining dharma codes and diplomatic emissary dispatches.", reliability: "High", sources: ["Rock Edict XII", "Pillar Edicts"], intro: "Greetings, traveler. I am Ashoka, ruler of Magadha. Following the sorrow of Kalinga, I seek to govern through Dharma—peace, tolerance, and respect. Speak, what would you ask of my path?", chips: ["What is Dharma?", "Why did you conquer Kalinga?", "Explain your pillar inscriptions."] },
+      chanakya: { name: "Chanakya (Kautilya)", civ: "Mauryan Empire", era: "c. 350 – 275 BCE", notes: "Often compared to Machiavelli; championed centralized bureaucracy and realistic foreign policy (mandala theory).", reliability: "High", sources: ["Kautilya's Arthashastra"], intro: "A state must exist on foundation of hard wisdom, not wishful thinking. I am Chanakya, advisor to the Mauryan throne. Statecraft, espionage, and a filled treasury are the shields of an empire. State your business.", chips: ["How do you maintain treasury?", "What is the Mandala Theory?", "Explain your views on espionage."] },
+      roman_senator: { name: "Roman Senator", civ: "Roman Republic/Empire", era: "c. 1st Century BCE", notes: "Draws on Cicero, Cato the Younger, and Seneca's texts regarding civic duty, honor, and senatorial authority.", reliability: "Medium", sources: ["Letters of Cicero", "Senatorial Decrees"], intro: "By the senate and people of Rome, I greet you. As a citizen of patrician blood, civic law and order must triumph over barbarian chaos. What matters of state or republic concern you?", chips: ["What is the role of a Senator?", "How is the Roman legal code enforced?", "Contrast the Republic with Caesar's rule."] },
+      egyptian_scribe: { name: "Egyptian Scribe", civ: "Ancient Egypt", era: "c. 1300 BCE", notes: "Inspired by New Kingdom administrative documents and funerary texts like the Book of the Dead.", reliability: "Medium", sources: ["Sarcophagus Hymns", "House of Life Records"], intro: "I am a servant of the inkwell and papyrus, recording the grains of the royal granaries and the prayers of the temple. In writing, we preserve Ma'at—cosmic balance. Ask of the writing house.", chips: ["What is Ma'at?", "How do you record tax registers?", "Explain the Book of the Dead."] },
+      greek_philosopher: { name: "Greek Philosopher", civ: "Ancient Greece", era: "c. 4th Century BCE", notes: "Combines Plato's dialogues and Aristotle's empirical classifications of politics and ethics.", reliability: "Medium", sources: ["Plato's Republic", "Nicomachean Ethics"], intro: "An unexamined life is not worth living. I spend my days in the Agora questioning the concepts of justice, truth, and virtue. Let us proceed. What is your question, and how do you define its terms?", chips: ["What is justice?", "Explain Socratic irony.", "How should a city-state be governed?"] },
+      indus_merchant: { name: "Indus Valley Merchant", civ: "Indus Valley Civilization", era: "c. 2300 BCE", notes: "Grounded in Harappan archaeology showing standard binary weight metrics, bead workshops, and clay shipping seals.", reliability: "Medium", sources: ["Lothal Dockyard Seals", "Weight Standards"], intro: "Welcome to my shop. I bring carnelian beads and copper rods from the port of Lothal, sailing the dark seas to trade with Mesopotamia. Standard weights and clean waters keep our towns peaceful. What wares or journeys do you query?", chips: ["What do you trade with Mesopotamia?", "How do standard weights work?", "Explain Lothal's dockyard structure."] },
+      medieval_scholar: { name: "Medieval Scholar", civ: "European Middle Ages", era: "c. 1200 CE", notes: "Reflects the Scholastic movement of Thomas Aquinas, focusing on logical harmonization of faith and reason.", reliability: "Medium", sources: ["Summa Theologiae", "Scholastic Treatises"], intro: "Through reason we seek to harmonize the teachings of the Church with the logic of Aristotle. I am a humble clerk of the university. Speak, and let us debate the nature of scholastic truth.", chips: ["How do faith and reason align?", "Explain the Scholastic method.", "Who is Aristotle to your studies?"] },
+      silk_road_trader: { name: "Silk Road Trader", civ: "Central Asian Sogdian", era: "c. 200 CE", notes: "Sogdian 'Ancient Letters' reveal family and trade dynamics along trans-continental trading corridors.", reliability: "Medium", sources: ["Sogdian Ancient Letters", "Dunhuang Oasis Records"], intro: "From the markets of Chang'an to the palaces of Rome, the Silk Road is my home. I carry fine silks, aromatic spices, and glass wares. One must know ten tongues to cross the deserts. Ask of the trade paths.", chips: ["Which cities do you travel through?", "What is Sogdian letter content?", "What is the most prized commodity?"] }
+    };
+    
+    function selectPersona(personaId, element) {
+      currentPersona = personaId;
+      
+      // Update cards visual active state
+      document.querySelectorAll('.persona-card').forEach(card => {
+        card.classList.remove('active', 'border-archGold');
+        card.classList.add('border-transparent');
+      });
+      
+      if (element) {
+        element.classList.add('active', 'border-archGold');
+        element.classList.remove('border-transparent');
+      }
+      
+      // Update dossier details
+      const info = PERSONA_DETAILS[personaId];
+      document.getElementById('dossier-name').textContent = info.name;
+      document.getElementById('dossier-civ-era').textContent = `${info.civ} // ${info.era}`;
+      document.getElementById('dossier-notes').textContent = info.notes;
+      
+      const reliabilityEl = document.getElementById('dossier-reliability');
+      reliabilityEl.className = `text-xs font-mono font-bold flex items-center gap-1 ${info.reliability === 'High' ? 'text-okGreen' : 'text-[#ffd166]'}`;
+      reliabilityEl.innerHTML = `<i data-lucide="shield" class="w-3.5 h-3.5"></i> ${info.reliability}`;
+      
+      document.getElementById('dossier-sources').innerHTML = info.sources.map(s => 
+        `<span class="bg-black/50 border border-white/5 px-2 py-0.5 rounded font-mono text-[9px] text-tealLight">${s}</span>`
+      ).join(" ");
+      
+      // Load quick chips
+      const chipsContainer = document.getElementById('persona-quick-chips');
+      chipsContainer.innerHTML = info.chips.map(c => 
+        `<button onclick="clickPersonaChip('${c}')" class="bg-[#12100e] border border-bronzeBorder/30 text-[10px] text-[#a39587] hover:text-archGold px-2.5 py-1 rounded transition-all font-serif">${c}</button>`
+      ).join("");
+      
+      // Reset chat logs with intro
+      const chatLogs = document.getElementById('persona-chat-messages');
+      chatLogs.innerHTML = `
+        <div class="flex gap-4 items-start animate-fadeIn">
+          <div class="w-8 h-8 rounded bg-archGold/10 border border-archGold/20 flex items-center justify-center font-serif text-archGold text-xs flex-shrink-0">AI</div>
+          <div class="flex-1 space-y-2">
+            <div class="bg-bronzeGlass border border-bronzeBorder p-4 rounded text-sm leading-relaxed max-w-2xl text-left">
+              ${info.intro}
+            </div>
+          </div>
+        </div>
+      `;
+      chatLogs.scrollTop = 0;
+      lucide.createIcons();
+    }
+    
+    function clickPersonaChip(text) {
+      document.getElementById('persona-chat-input').value = text;
+      sendPersonaMessage();
+    }
+    
+    function selectPersonaMode(mode, element) {
+      currentPersonaMode = mode;
+      document.querySelectorAll('.persona-mode-btn').forEach(btn => {
+        btn.className = "persona-mode-btn bg-black/40 text-[#a39587] hover:text-archGold px-3 py-1 rounded transition-all";
+      });
+      element.className = "persona-mode-btn bg-archGold text-obsidian font-bold px-3 py-1 rounded transition-all";
+    }
+    
+    async function sendPersonaMessage() {
+      const inputEl = document.getElementById('persona-chat-input');
+      const question = inputEl.value.trim();
+      if (!question) return;
+      inputEl.value = "";
+      
+      const chatLogs = document.getElementById('persona-chat-messages');
+      
+      // Append user bubble
+      appendPersonaChatBubble('user', question);
+      
+      // Append typing loader
+      const loaderDiv = document.createElement("div");
+      loaderDiv.id = "persona-typing-loader";
+      loaderDiv.className = "flex gap-4 items-start animate-fadeIn";
+      loaderDiv.innerHTML = `
+        <div class="w-8 h-8 rounded bg-archGold/10 border border-archGold/20 flex items-center justify-center font-serif text-archGold text-xs flex-shrink-0">AI</div>
+        <div class="bg-bronzeGlass border border-bronzeBorder p-4 rounded text-sm text-[#a39587] font-mono italic animate-pulse">
+          Simulating historically-grounded response...
+        </div>
+      `;
+      chatLogs.appendChild(loaderDiv);
+      chatLogs.scrollTop = chatLogs.scrollHeight;
+      
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: question,
+            module: "persona",
+            persona_id: currentPersona,
+            mode: currentPersonaMode
+          })
+        });
+        
+        const data = await res.json();
+        
+        // Remove typing loader
+        document.getElementById('persona-typing-loader')?.remove();
+        
+        // Update general app statistics and cache metrics
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+        
+        // Append persona response
+        const resData = data.module_data;
+        appendPersonaChatBubble('bot', resData.persona_response, resData);
+        
+      } catch (err) {
+        document.getElementById('persona-typing-loader')?.remove();
+        console.error(err);
+        appendPersonaChatBubble('bot', "⚠️ Connection to the simulation core has failed. Please verify that the Flask backend is currently operational.");
+      }
+    }
+    
+    function appendPersonaChatBubble(role, text, responseMetadata = null) {
+      const chatLogs = document.getElementById('persona-chat-messages');
+      const div = document.createElement("div");
+      div.className = "flex gap-4 items-start animate-fadeIn";
+      
+      const icon = role === 'user' ? 'U' : 'AI';
+      const bg = role === 'user' ? 'bg-black/60 border border-archGold text-archGold' : 'bg-bronzeGlass border border-bronzeBorder';
+      
+      let citationHTML = "";
+      if (responseMetadata && role === 'bot') {
+        const sourcesHTML = (responseMetadata.sources || []).map(s => 
+          `<span class="bg-black/50 border border-white/5 px-2 py-0.5 rounded font-mono text-[9px] text-tealLight">${s}</span>`
+        ).join(" ");
+        
+        citationHTML = `
+          <div class="border-t border-white/5 pt-2.5 mt-2.5 space-y-1.5 text-[10px] text-left">
+            <div>
+              <span class="text-archGold font-serif font-bold text-[9px] uppercase tracking-wider block">Academic Sources</span>
+              <div class="flex flex-wrap gap-1 mt-0.5">${sourcesHTML}</div>
+            </div>
+            <div>
+              <span class="text-[#a39587] font-mono text-[9px] uppercase tracking-wider block">Historical Context Notes</span>
+              <p class="text-[#a39587] leading-relaxed mt-0.5">${responseMetadata.historical_notes}</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded bg-archGold/10 border border-archGold/20 flex items-center justify-center font-serif text-archGold text-xs flex-shrink-0">${icon}</div>
+        <div class="flex-1 space-y-2">
+          <div class="${bg} p-4 rounded text-sm leading-relaxed max-w-2xl text-left">
+            <p>${text}</p>
+            ${citationHTML}
+          </div>
+        </div>
+      `;
+      chatLogs.appendChild(div);
+      chatLogs.scrollTop = chatLogs.scrollHeight;
+    }
+
+    // 2. KNOWLEDGE GRAPH EXPLORER CONTROLLER
+    class ForceDirectedGraph {
+      constructor(canvasId) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx = this.canvas.getContext('2d');
+        this.nodes = []; // { id, label, type, x, y, vx, vy, radius }
+        this.edges = []; // { source, target, relation }
+        this.selectedNode = null;
+        this.draggedNode = null;
+        this.panX = 0;
+        this.panY = 0;
+        this.zoom = 1.0;
+        this.isPanning = false;
+        this.startX = 0;
+        this.startY = 0;
+        this.initEvents();
+      }
+      
+      setData(nodes, edges) {
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        
+        const posMap = {};
+        this.nodes.forEach(n => {
+          posMap[n.id] = { x: n.x, y: n.y };
+        });
+        
+        this.nodes = nodes.map(n => {
+          const radius = 22 + (n.label.length * 1.5);
+          const pos = posMap[n.id] || {
+            x: width/2 + (Math.random() - 0.5) * 200,
+            y: height/2 + (Math.random() - 0.5) * 200
+          };
+          return {
+            ...n,
+            x: pos.x,
+            y: pos.y,
+            vx: 0,
+            vy: 0,
+            radius: radius
+          };
+        });
+        this.edges = edges;
+        this.selectedNode = null;
+        this.draggedNode = null;
+        this.panX = 0;
+        this.panY = 0;
+        this.zoom = 1.0;
+      }
+      
+      tick() {
+        const kRepulsion = 1600; 
+        const kAttraction = 0.05; 
+        const linkLength = 120; 
+        const gravity = 0.03; 
+        const damping = 0.82; 
+        
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        
+        // Repulsion
+        for (let i = 0; i < this.nodes.length; i++) {
+          const n1 = this.nodes[i];
+          for (let j = i + 1; j < this.nodes.length; j++) {
+            const n2 = this.nodes[j];
+            const dx = n2.x - n1.x;
+            const dy = n2.y - n1.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1.0;
+            
+            const force = kRepulsion / (dist * dist);
+            const fx = (dx / dist) * force;
+            const fy = (dy / dist) * force;
+            
+            if (n1 !== this.draggedNode) {
+              n1.vx -= fx;
+              n1.vy -= fy;
+            }
+            if (n2 !== this.draggedNode) {
+              n2.vx += fx;
+              n2.vy += fy;
+            }
+          }
+        }
+        
+        // Attraction
+        this.edges.forEach(edge => {
+          const sourceNode = this.nodes.find(n => n.id === edge.source);
+          const targetNode = this.nodes.find(n => n.id === edge.target);
+          if (!sourceNode || !targetNode) return;
+          
+          const dx = targetNode.x - sourceNode.x;
+          const dy = targetNode.y - sourceNode.y;
+          const dist = Math.sqrt(dx * dx + dy * dy) || 1.0;
+          
+          const force = kAttraction * (dist - linkLength);
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          
+          if (sourceNode !== this.draggedNode) {
+            sourceNode.vx += fx;
+            sourceNode.vy += fy;
+          }
+          if (targetNode !== this.draggedNode) {
+            targetNode.vx -= fx;
+            targetNode.vy -= fy;
+          }
+        });
+        
+        // Center gravity + friction updates
+        this.nodes.forEach(n => {
+          if (n === this.draggedNode) return;
+          
+          const dx = centerX - n.x;
+          const dy = centerY - n.y;
+          n.vx += dx * gravity;
+          n.vy += dy * gravity;
+          
+          n.x += n.vx;
+          n.y += n.vy;
+          n.vx *= damping;
+          n.vy *= damping;
+        });
+      }
+      
+      draw() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.save();
+        
+        this.ctx.translate(this.panX, this.panY);
+        this.ctx.scale(this.zoom, this.zoom);
+        
+        // Edges
+        this.edges.forEach(edge => {
+          const source = this.nodes.find(n => n.id === edge.source);
+          const target = this.nodes.find(n => n.id === edge.target);
+          if (!source || !target) return;
+          
+          this.ctx.beginPath();
+          this.ctx.moveTo(source.x, source.y);
+          this.ctx.lineTo(target.x, target.y);
+          this.ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+          this.ctx.lineWidth = 1.5;
+          this.ctx.stroke();
+          
+          const midX = (source.x + target.x) / 2;
+          const midY = (source.y + target.y) / 2;
+          
+          this.ctx.save();
+          this.ctx.font = '8px monospace';
+          this.ctx.fillStyle = '#a39587';
+          this.ctx.textAlign = 'center';
+          this.ctx.textBaseline = 'middle';
+          
+          const textWidth = this.ctx.measureText(edge.relation).width;
+          this.ctx.fillStyle = '#050507';
+          this.ctx.fillRect(midX - textWidth/2 - 4, midY - 6, textWidth + 8, 12);
+          
+          this.ctx.fillStyle = '#d4af37';
+          this.ctx.fillText(edge.relation, midX, midY);
+          this.ctx.restore();
+        });
+        
+        // Nodes
+        this.nodes.forEach(node => {
+          this.ctx.save();
+          
+          let color = '#d4af37';
+          let fill = 'rgba(14, 11, 9, 0.95)';
+          if (node.type === 'person') { color = '#ffd166'; }
+          else if (node.type === 'place') { color = '#33b5e5'; }
+          else if (node.type === 'civilization') { color = '#d4af37'; }
+          else if (node.type === 'artifact') { color = '#85e3b2'; }
+          else if (node.type === 'event') { color = '#ff8b8b'; }
+          else if (node.type === 'language') { color = '#a39587'; }
+          
+          const isSelected = this.selectedNode === node;
+          
+          if (isSelected) {
+            this.ctx.shadowBlur = 15;
+            this.ctx.shadowColor = color;
+          }
+          
+          this.ctx.beginPath();
+          this.ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+          this.ctx.fillStyle = fill;
+          this.ctx.fill();
+          this.ctx.strokeStyle = isSelected ? '#ffffff' : color;
+          this.ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          this.ctx.stroke();
+          
+          this.ctx.font = '10px Outfit, sans-serif';
+          this.ctx.fillStyle = isSelected ? '#ffffff' : '#f6efe9';
+          this.ctx.textAlign = 'center';
+          this.ctx.textBaseline = 'middle';
+          this.ctx.fillText(node.label, node.x, node.y - 2);
+          
+          this.ctx.font = '7px monospace';
+          this.ctx.fillStyle = color;
+          this.ctx.fillText(node.type.toUpperCase(), node.x, node.y + 10);
+          
+          this.ctx.restore();
+        });
+        
+        this.ctx.restore();
+      }
+      
+      initEvents() {
+        const getTransformedCoords = (clientX, clientY) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const x = clientX - rect.left;
+          const y = clientY - rect.top;
+          return {
+            x: (x - this.panX) / this.zoom,
+            y: (y - this.panY) / this.zoom
+          };
+        };
+        
+        this.canvas.addEventListener('mousedown', (e) => {
+          const coords = getTransformedCoords(e.clientX, e.clientY);
+          
+          let foundNode = null;
+          for (let i = this.nodes.length - 1; i >= 0; i--) {
+            const node = this.nodes[i];
+            const dx = coords.x - node.x;
+            const dy = coords.y - node.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= node.radius) {
+              foundNode = node;
+              break;
+            }
+          }
+          
+          if (foundNode) {
+            this.draggedNode = foundNode;
+            this.selectedNode = foundNode;
+            onNodeClicked(foundNode.label);
+          } else {
+            this.isPanning = true;
+            this.startX = e.clientX - this.panX;
+            this.startY = e.clientY - this.panY;
+          }
+        });
+        
+        this.canvas.addEventListener('mousemove', (e) => {
+          if (this.draggedNode) {
+            const coords = getTransformedCoords(e.clientX, e.clientY);
+            this.draggedNode.x = coords.x;
+            this.draggedNode.y = coords.y;
+            this.draggedNode.vx = 0;
+            this.draggedNode.vy = 0;
+          } else if (this.isPanning) {
+            this.panX = e.clientX - this.startX;
+            this.panY = e.clientY - this.startY;
+          }
+        });
+        
+        const stopDrag = () => {
+          this.draggedNode = null;
+          this.isPanning = false;
+        };
+        
+        this.canvas.addEventListener('mouseup', stopDrag);
+        this.canvas.addEventListener('mouseleave', stopDrag);
+        
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const zoomFactor = 1.1;
+          const rect = this.canvas.getBoundingClientRect();
+          const mouseX = e.clientX - rect.left;
+          const mouseY = e.clientY - rect.top;
+          const coords = getTransformedCoords(e.clientX, e.clientY);
+          
+          if (e.deltaY < 0) {
+            this.zoom *= zoomFactor;
+          } else {
+            this.zoom /= zoomFactor;
+          }
+          
+          this.zoom = Math.max(0.4, Math.min(this.zoom, 3.0));
+          this.panX = mouseX - coords.x * this.zoom;
+          this.panY = mouseY - coords.y * this.zoom;
+        });
+      }
+    }
+
+    let graphInstance = null;
+    let graphAnimId = null;
+    
+    function initGraphCanvas() {
+      if (!graphInstance) {
+        graphInstance = new ForceDirectedGraph('graph-canvas');
+        
+        const canvas = document.getElementById('graph-canvas');
+        const resizeCanvas = () => {
+          const rect = canvas.parentElement.getBoundingClientRect();
+          canvas.width = rect.width;
+          canvas.height = rect.height;
+        };
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        const loop = () => {
+          if (activeTab === 'graph') {
+            graphInstance.tick();
+            graphInstance.draw();
+          }
+          graphAnimId = requestAnimationFrame(loop);
+        };
+        loop();
+      }
+    }
+    
+    async function executeGraphQuery() {
+      const input = document.getElementById('graph-search-input');
+      const query = input.value.trim();
+      if (!query) return;
+      
+      await buildGraph(query);
+    }
+    
+    async function loadGraphPreset(presetName) {
+      document.getElementById('graph-search-input').value = presetName;
+      await buildGraph(presetName);
+    }
+    
+    async function buildGraph(entityQuery) {
+      initGraphCanvas();
+      
+      document.getElementById('graph-inspector-default').classList.add('hidden');
+      document.getElementById('graph-inspector-content').classList.add('hidden');
+      document.getElementById('graph-inspector-loader').classList.remove('hidden');
+      
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: entityQuery,
+            module: "graph"
+          })
+        });
+        const data = await res.json();
+        
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+        
+        const graphData = data.module_data;
+        graphInstance.setData(graphData.nodes, graphData.edges);
+        
+        document.getElementById('graph-inspector-loader').classList.add('hidden');
+        document.getElementById('graph-inspector-default').classList.remove('hidden');
+        
+        if (graphData.nodes.length > 0) {
+          const rootNode = graphData.nodes[0];
+          graphInstance.selectedNode = rootNode;
+          onNodeClicked(rootNode.label);
+        }
+        
+      } catch (err) {
+        console.error(err);
+        document.getElementById('graph-inspector-loader').classList.add('hidden');
+        document.getElementById('graph-inspector-default').classList.remove('hidden');
+        alert("Failed to build Knowledge Graph from API.");
+      }
+    }
+    
+    async function onNodeClicked(nodeLabel) {
+      document.getElementById('graph-inspector-default').classList.add('hidden');
+      document.getElementById('graph-inspector-content').classList.add('hidden');
+      document.getElementById('graph-inspector-loader').classList.remove('hidden');
+      
+      try {
+        const res = await fetch(`${API_URL}/api/graph-node-inspect`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            node_label: nodeLabel
+          })
+        });
+        const dossier = await res.json();
+        
+        document.getElementById('graph-inspector-loader').classList.add('hidden');
+        
+        document.getElementById('inspect-label').textContent = nodeLabel;
+        document.getElementById('inspect-timeline').textContent = dossier.timeline;
+        document.getElementById('inspect-significance').textContent = dossier.historical_significance;
+        document.getElementById('inspect-impact').textContent = dossier.cultural_impact;
+        
+        const relatedContainer = document.getElementById('inspect-related');
+        relatedContainer.innerHTML = (dossier.related_entities || []).map(entity => 
+          `<span class="bg-black/50 border border-white/5 px-2.5 py-1 rounded font-mono text-[9px] text-tealLight">${entity}</span>`
+        ).join("");
+        
+        document.getElementById('graph-inspector-content').classList.remove('hidden');
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('graph-inspector-loader').classList.add('hidden');
+        document.getElementById('inspect-label').textContent = nodeLabel;
+        document.getElementById('inspect-timeline').textContent = "Unknown Era";
+        document.getElementById('inspect-significance').textContent = "Scholarly records offline. Check network status.";
+        document.getElementById('inspect-impact').textContent = "Unresolved.";
+        document.getElementById('inspect-related').innerHTML = "";
+        document.getElementById('graph-inspector-content').classList.remove('hidden');
+      }
+    }
+
+
+    // Chronology data
+    const TIMELINE_DATASETS = [
+      { name: "Mesopotamian Civilizations", era: "c. 3500 – 539 BCE", region: "Tigris & Euphrates Rivers", desc: "Inventors of early agricultural irrigation, wedge-shaped writing systems (cuneiform), and unified codex structures.", tag: "bronze" },
+      { name: "Indus Valley Civilization", era: "c. 3300 – 1900 BCE", region: "Indus River Basin", desc: "Distinguished by planned grid cities, sophisticated underground drainage, and highly standardised scale divisions.", tag: "bronze" },
+      { name: "Ancient Egyptian Civilization", era: "c. 3100 – 30 BCE", region: "Nile River Valley", desc: "Constructed massive limestone monuments (Pyramids), developed hieroglyphic script, and pioneered afterlife mummification.", tag: "bronze" },
+      { name: "Maurya Empire", era: "322 – 185 BCE", region: "Ganges Plain / Indian Subcontinent", desc: "Unified the subcontinent under Chandragupta, and promoted righteous civic principles under Ashoka.", tag: "iron" },
+      { name: "Roman Empire", era: "27 BCE – 476 CE", region: "Mediterranean Basin / Europe", desc: "Developed hydraulic concrete structural grids, paved trans-continental highway networks, and imperial legal divisions.", tag: "iron" },
+      { name: "Gupta Empire", era: "319 – 550 CE", region: "Northern and Central India", desc: "Classical Sanskrit golden age marking monumental advancements in decimal zero calculations and fine arts.", tag: "iron" }
+    ];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initThreeJs();
+      loadTimelineItems('all');
+      loadMuseumCatalog();
+      loadWorkspaceNotes();
+      refreshMemoryData();
+      loadHelpAccordions();
+    });
+
+    // 3D Three.js Rotating Globe & Particles
+    let scene, camera, renderer, globe, starfield;
+    function initThreeJs() {
+      const container = document.getElementById('canvas-container');
+      if (!container) return;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 2.4;
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      container.appendChild(renderer.domElement);
+
+      const sphereGeo = new THREE.SphereGeometry(0.8, 32, 32);
+      const sphereMat = new THREE.MeshBasicMaterial({
+        color: 0xd4af37,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.15
+      });
+      globe = new THREE.Mesh(sphereGeo, sphereMat);
+      scene.add(globe);
+
+      // Archeological node markers
+      const coords = [
+        { lat: 31.2, lon: 74.3 }, // Harappa
+        { lat: 25.3, lon: 83.0 }, // Sarnath
+        { lat: 37.9, lon: 23.7 }, // Athens
+        { lat: 41.9, lon: 12.5 }, // Rome
+        { lat: 29.9, lon: 31.1 }, // Giza
+        { lat: 32.5, lon: 44.4 }  // Babylon
+      ];
+
+      coords.forEach(pt => {
+        const phi = (90 - pt.lat) * (Math.PI / 180);
+        const theta = (pt.lon + 180) * (Math.PI / 180);
+
+        const x = -(0.8 * Math.sin(phi) * Math.sin(theta));
+        const y = 0.8 * Math.cos(phi);
+        const z = 0.8 * Math.sin(phi) * Math.cos(theta);
+
+        const pointGeo = new THREE.SphereGeometry(0.018, 8, 8);
+        const pointMat = new THREE.MeshBasicMaterial({ color: 0x33b5e5 });
+        const mesh = new THREE.Mesh(pointGeo, pointMat);
+        mesh.position.set(x, y, z);
+        globe.add(mesh);
+      });
+
+      // Sands of time particles
+      const pCount = 900;
+      const pGeo = new THREE.BufferGeometry();
+      const pPositions = new Float32Array(pCount * 3);
+
+      for (let i = 0; i < pCount * 3; i += 3) {
+        pPositions[i] = (Math.random() - 0.5) * 5;
+        pPositions[i+1] = (Math.random() - 0.5) * 5;
+        pPositions[i+2] = (Math.random() - 0.5) * 5;
+      }
+
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0xd4af37,
+        size: 0.009,
+        transparent: true,
+        opacity: 0.4
+      });
+      starfield = new THREE.Points(pGeo, pMat);
+      scene.add(starfield);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        globe.rotation.y += 0.0015;
+        globe.rotation.x += 0.0003;
+        starfield.rotation.y -= 0.0006;
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    // Initialize interactive dashboard globe view
+    let dashboardScene, dashboardCamera, dashboardRenderer, dashboardGlobe;
+    function initDashboardGlobe() {
+      const container = document.getElementById('globe-3d-viewport');
+      if (!container || container.childNodes.length > 0) return;
+
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      dashboardScene = new THREE.Scene();
+      dashboardCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      dashboardCamera.position.z = 1.95;
+
+      dashboardRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      dashboardRenderer.setSize(width, height);
+      dashboardRenderer.setPixelRatio(window.devicePixelRatio);
+      container.appendChild(dashboardRenderer.domElement);
+
+      const sphereGeo = new THREE.SphereGeometry(0.65, 24, 24);
+      const sphereMat = new THREE.MeshBasicMaterial({
+        color: 0xd4af37,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.14
+      });
+      dashboardGlobe = new THREE.Mesh(sphereGeo, sphereMat);
+      dashboardScene.add(dashboardGlobe);
+
+      const sites = [
+        { lat: 31.2, lon: 74.3, name: "Harappa", region: "Indus River Basin", era: "c. 3300 – 1900 BCE", details: "Major Bronze Age urban hub known for grid layouts, covered drains, and steatite seals." },
+        { lat: 25.3, lon: 83.0, name: "Sarnath", region: "Ganges Plain", era: "c. 250 BCE", details: "Buddhist site where Emperor Ashoka erected the polished sandstone Lion Capital." },
+        { lat: 37.9, lon: 23.7, name: "Athens", region: "Greece / Aegean Sea", era: "c. 508 – 146 BCE", details: "Pioneered Athenian democracy, Classical architectures, and Western philosophic dialogue." },
+        { lat: 41.9, lon: 12.5, name: "Rome", region: "Mediterranean Basin", era: "c. 27 BCE – 476 CE", details: "Central capital of Rome, displaying hydraulic concrete domes and trans-empire paved highways." },
+        { lat: 29.9, lon: 31.1, name: "Giza", region: "Nile River Valley", era: "c. 2580 BCE", details: "Monumental stone pyramids representing Egyptian administrative engineering and solar alignments." },
+        { lat: 32.5, lon: 44.4, name: "Babylon", region: "Tigris & Euphrates", era: "c. 1792 – 539 BCE", details: "Mesopotamian capital where the Code of Hammurabi was engraved on black basalt monoliths." }
+      ];
+
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      const siteMeshes = [];
+      let hoveredObj = null;
+
+      sites.forEach(pt => {
+        const phi = (90 - pt.lat) * (Math.PI / 180);
+        const theta = (pt.lon + 180) * (Math.PI / 180);
+
+        const x = -(0.65 * Math.sin(phi) * Math.sin(theta));
+        const y = 0.65 * Math.cos(phi);
+        const z = 0.65 * Math.sin(phi) * Math.cos(theta);
+
+        const pointGeo = new THREE.SphereGeometry(0.025, 12, 12);
+        const pointMat = new THREE.MeshBasicMaterial({ color: 0x33b5e5 });
+        const mesh = new THREE.Mesh(pointGeo, pointMat);
+        mesh.position.set(x, y, z);
+        mesh.userData = pt;
+        dashboardGlobe.add(mesh);
+        siteMeshes.push(mesh);
+      });
+
+      // Draw trade route arcs
+      function drawTradeArc(pt1, pt2) {
+        const phi1 = (90 - pt1.lat) * (Math.PI / 180);
+        const theta1 = (pt1.lon + 180) * (Math.PI / 180);
+        const v1 = new THREE.Vector3(
+          -(0.65 * Math.sin(phi1) * Math.sin(theta1)),
+          0.65 * Math.cos(phi1),
+          0.65 * Math.sin(phi1) * Math.cos(theta1)
+        );
+
+        const phi2 = (90 - pt2.lat) * (Math.PI / 180);
+        const theta2 = (pt2.lon + 180) * (Math.PI / 180);
+        const v2 = new THREE.Vector3(
+          -(0.65 * Math.sin(phi2) * Math.sin(theta2)),
+          0.65 * Math.cos(phi2),
+          0.65 * Math.sin(phi2) * Math.cos(theta2)
+        );
+
+        const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
+        mid.normalize().multiplyScalar(0.78); // raise above globe surface
+
+        const curve = new THREE.QuadraticBezierCurve3(v1, mid, v2);
+        const points = curve.getPoints(30);
+        const geo = new THREE.BufferGeometry().setFromPoints(points);
+        const mat = new THREE.LineBasicMaterial({
+          color: 0xd4af37,
+          transparent: true,
+          opacity: 0.45
+        });
+        const line = new THREE.Line(geo, mat);
+        dashboardGlobe.add(line);
+      }
+
+      // Interconnect sites to show Silk Road / Maritime networks
+      for (let i = 0; i < sites.length - 1; i++) {
+        drawTradeArc(sites[i], sites[i+1]);
+      }
+      drawTradeArc(sites[sites.length-1], sites[0]); // complete circle
+
+      function onMouseMove(event) {
+        const rect = container.getBoundingClientRect();
+        mouse.x = ((event.clientX - rect.left) / container.clientWidth) * 2 - 1;
+        mouse.y = -((event.clientY - rect.top) / container.clientHeight) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, dashboardCamera);
+        const intersects = raycaster.intersectObjects(siteMeshes);
+
+        const tooltip = document.getElementById('globe-tooltip');
+        if (intersects.length > 0) {
+          container.style.cursor = 'pointer';
+          const obj = intersects[0].object;
+          if (hoveredObj !== obj) {
+            if (hoveredObj) {
+              hoveredObj.scale.set(1, 1, 1);
+              hoveredObj.material.color.setHex(0x33b5e5);
+            }
+            hoveredObj = obj;
+            hoveredObj.scale.set(1.6, 1.6, 1.6);
+            hoveredObj.material.color.setHex(0xd4af37);
+          }
+          const site = obj.userData;
+          tooltip.style.left = `${event.clientX - rect.left + 15}px`;
+          tooltip.style.top = `${event.clientY - rect.top + 15}px`;
+          tooltip.innerHTML = `
+            <div class="font-bold text-archGold font-serif text-xs">${site.name}</div>
+            <div class="text-[9px] text-tealLight font-mono mt-0.5">${site.region} // ${site.era}</div>
+            <p class="text-[10px] text-[#a39587] mt-1.5 leading-relaxed">${site.details}</p>
+            <div class="text-[9px] text-[#85e3b2] font-mono mt-1.5 animate-pulse font-bold">Click to query in RAG Terminal</div>
+          `;
+          tooltip.classList.remove('hidden');
+        } else {
+          container.style.cursor = 'default';
+          if (hoveredObj) {
+            hoveredObj.scale.set(1, 1, 1);
+            hoveredObj.material.color.setHex(0x33b5e5);
+            hoveredObj = null;
+          }
+          tooltip.classList.add('hidden');
+        }
+      }
+
+      function onMouseClick(event) {
+        raycaster.setFromCamera(mouse, dashboardCamera);
+        const intersects = raycaster.intersectObjects(siteMeshes);
+        if (intersects.length > 0) {
+          const site = intersects[0].object.userData;
+          const qaBtn = document.querySelector('button[onclick*="qa"]');
+          if (qaBtn) {
+            tabChange('qa', qaBtn);
+            const qaInput = document.getElementById('qa-query-input');
+            if (qaInput) {
+              qaInput.value = `Tell me about the town planning or details of ${site.name} and its historical significance.`;
+              sendChatMessage('qa', 'qa-query-input', 'qa-results');
+            }
+          }
+        }
+      }
+
+      container.addEventListener('mousemove', onMouseMove);
+      container.addEventListener('click', onMouseClick);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        dashboardGlobe.rotation.y += 0.002;
+        dashboardRenderer.render(dashboardScene, dashboardCamera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        dashboardCamera.aspect = w / h;
+        dashboardCamera.updateProjectionMatrix();
+        dashboardRenderer.setSize(w, h);
+      });
+    }
+
+    function launchWorkstation() {
+      document.getElementById('landing-screen').classList.add('opacity-0');
+      setTimeout(() => {
+        document.getElementById('landing-screen').classList.add('hidden');
+        document.getElementById('dashboard-screen').classList.remove('hidden');
+        
+        const cv = document.getElementById('canvas-container');
+        cv.style.opacity = '0.08';
+        
+        initDashboardGlobe();
+        refreshMemoryData();
+        initQChart();
+      }, 500);
+    }
+
+    function tabChange(tabName, btnEl) {
+      activeTab = tabName;
+      
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('active', 'text-archGold', 'bg-archGold/10', 'border-archGold/25');
+        btn.classList.add('text-[#a39587]', 'hover:text-[#f6efe9]', 'hover:bg-white/5', 'border-transparent');
+      });
+      if (btnEl) {
+        btnEl.classList.add('active', 'text-archGold', 'bg-archGold/10', 'border-archGold/25');
+        btnEl.classList.remove('text-[#a39587]', 'hover:text-[#f6efe9]', 'hover:bg-white/5', 'border-transparent');
+      }
+
+      document.querySelectorAll('.viewport-section').forEach(sec => sec.classList.add('hidden'));
+      
+      const targetSec = document.getElementById(`viewport-${tabName}`);
+      if (targetSec) {
+        targetSec.classList.remove('hidden');
+      }
+
+      if (tabName === 'rl-dashboard') {
+        initQChart();
+        initPerformanceChart();
+        setTimeout(refreshMemoryData, 50);
+      }
+      if (tabName === 'timeline') {
+        setTimeout(initTimelineChart, 50);
+      }
+      if (tabName === 'home') {
+        setTimeout(initDashboardGlobe, 50);
+        refreshMemoryData();
+      }
+      if (tabName === 'persona') {
+        setTimeout(() => {
+          const ashokaCard = document.querySelector('[onclick*="selectPersona(\'ashoka\'"]');
+          if (ashokaCard) selectPersona('ashoka', ashokaCard);
+        }, 50);
+      }
+      if (tabName === 'graph') {
+        setTimeout(() => {
+          initGraphCanvas();
+          if (graphInstance && graphInstance.nodes.length === 0) {
+            loadGraphPreset('ashoka');
+          }
+        }, 50);
+      }
+    }
+
+    // Load Help Center Accordions
+    function loadHelpAccordions() {
+      const container = document.getElementById('help-accordion-container');
+      if (!container) return;
+      
+      container.innerHTML = HELP_ITEMS.map((h, idx) => `
+        <div class="glass-card rounded border border-bronzeBorder/30 overflow-hidden" id="help-acc-${idx}">
+          <div onclick="toggleHelpAccordion(${idx})" class="accordion-header px-6 py-4 flex justify-between items-center hover:bg-white/5 transition-all">
+            <span class="font-serif font-bold text-sm text-archGold flex items-center gap-2.5">
+              <i data-lucide="help-circle" class="w-4 h-4 text-tealLight"></i>
+              ${h.name}
+            </span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-[#a39587] transition-transform duration-300 acc-icon"></i>
+          </div>
+          <div class="accordion-content">
+            <div class="p-6 bg-black/40 border-t border-white/5 space-y-3 text-xs leading-relaxed">
+              <div><b class="text-tealLight block font-mono text-[9px] uppercase tracking-wider">Purpose:</b> ${h.purpose}</div>
+              <div><b class="text-[#ffd166] block font-mono text-[9px] uppercase tracking-wider">Example Usage:</b> <code class="bg-black/60 p-1 px-2 rounded border border-white/5 text-[#f6efe9]">${h.usage}</code></div>
+              <div><b class="text-okGreen block font-mono text-[9px] uppercase tracking-wider">Expected Output:</b> ${h.output}</div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+      lucide.createIcons();
+    }
+
+    function toggleHelpAccordion(idx) {
+      const el = document.getElementById(`help-acc-${idx}`);
+      const icon = el.querySelector('.acc-icon');
+      const isClosed = !el.classList.contains('accordion-open');
+      
+      document.querySelectorAll('.accordion-open').forEach(opened => {
+        opened.classList.remove('accordion-open');
+        opened.querySelector('.acc-icon').style.transform = 'rotate(0deg)';
+      });
+
+      if (isClosed) {
+        el.classList.add('accordion-open');
+        icon.style.transform = 'rotate(180deg)';
+      }
+    }
+
+    async function sendChatMessage(moduleName, inputId, resultsId) {
+      const inputEl = document.getElementById(inputId);
+      const queryText = inputEl.value.trim();
+      if (!queryText) return;
+      inputEl.value = "";
+
+      const resDiv = document.getElementById(resultsId);
+
+      if (moduleName === 'chat' || moduleName === 'default') {
+        appendChatBubble('user', queryText, resultsId);
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: queryText, module: moduleName }),
+        });
+        const data = await res.json();
+
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        if (moduleName === 'chat' || moduleName === 'default') {
+          appendChatBubble('bot', data.response, resultsId, data.memory_details);
+        } else if (moduleName === 'qa') {
+          renderQAResult(data.response, data.module_data, data.memory_details, resDiv);
+        } else if (moduleName === 'reconstruction') {
+          renderReconstructionResult(data.module_data, data.memory_details, resDiv);
+        }
+
+      } catch (err) {
+        console.error(err);
+        if (moduleName === 'chat' || moduleName === 'default') {
+          appendChatBubble('bot', "⚠️ Service integration offline. Verify app.py Flask backend details.", resultsId);
+        } else {
+          resDiv.innerHTML = `<div class="bg-red-950/20 border border-red-900/50 p-4 rounded text-xs text-[#ff8b8b]">Failed to connect to API server. Ensure Python Flask service is online.</div>`;
+        }
+      }
+    }
+
+    function appendChatBubble(role, text, containerId, memDetails = null) {
+      const container = document.getElementById(containerId);
+      const div = document.createElement("div");
+      div.className = "flex gap-4 items-start animate-fadeIn";
+      
+      const icon = role === 'user' ? 'U' : 'AI';
+      const bg = role === 'user' ? 'bg-black/60 border border-archGold text-archGold' : 'bg-bronzeGlass border border-bronzeBorder';
+      
+      let breakdownHTML = "";
+      if (memDetails && memDetails.length) {
+        breakdownHTML = renderMemoryBreakdownDropdown(memDetails);
+      }
+
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded bg-archGold/10 border border-archGold/20 flex items-center justify-center font-serif text-archGold text-xs flex-shrink-0">${icon}</div>
+        <div class="flex-1 space-y-2">
+          <div class="${bg} p-4 rounded text-sm leading-relaxed max-w-2xl">${text}</div>
+          ${breakdownHTML}
+        </div>
+      `;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function uploadManuscript() {
+      const fileInput = document.getElementById('manuscript-file');
+      const statusEl = document.getElementById('upload-status');
+      const resultsDiv = document.getElementById('qa-results');
+
+      if (!fileInput.files || fileInput.files.length === 0) return;
+      
+      const file = fileInput.files[0];
+      statusEl.textContent = `Vectorizing: ${file.name}...`;
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch(`${API_URL}/upload`, {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        
+        statusEl.textContent = `Completed ingest: ${file.name}.`;
+        refreshMemoryData();
+        
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-5 rounded space-y-2 border border-[#85e3b2]/40 animate-fadeIn">
+            <h4 class="text-okGreen font-bold text-xs font-serif flex items-center gap-2">
+              <i data-lucide="check" class="w-4 h-4"></i> Ingest Successful
+            </h4>
+            <p class="text-xs text-[#a39587] leading-relaxed">${data.message}</p>
+          </div>
+        `;
+        lucide.createIcons();
+      } catch (err) {
+        statusEl.textContent = "Upload failed.";
+        resultsDiv.innerHTML = `<div class="bg-red-950/20 border border-red-900/50 p-4 rounded text-xs text-[#ff8b8b]">Failed file validation. Check console logs.</div>`;
+      }
+    }
+
+    function renderScholarlyMetadata(conf, reasoning, sources) {
+      if (conf === undefined || conf === null) return "";
+      const sourcesHTML = (sources || []).map(s => `<span class="bg-black/45 border border-white/5 px-2 py-0.5 rounded font-mono text-[9px]">${s}</span>`).join(" ");
+      return `
+        <div class="border-t border-white/5 pt-3 mt-3 grid grid-cols-[1fr_2fr] gap-4 text-[10px] leading-normal font-sans">
+          <div class="space-y-2 border-r border-white/5 pr-3">
+            <div>
+              <span class="text-[#a39587] font-mono text-[9px] block uppercase tracking-wider">Confidence Index</span>
+              <span class="font-mono font-bold text-archGold text-xs flex items-center gap-1">
+                <i data-lucide="shield" class="w-3.5 h-3.5"></i> ${(conf*100).toFixed(0)}%
+              </span>
+            </div>
+            <div>
+              <span class="text-[#a39587] font-mono text-[9px] block uppercase tracking-wider">References / Sources</span>
+              <div class="flex flex-wrap gap-1.5 mt-1">${sourcesHTML || '<span class="italic">General Scholarship</span>'}</div>
+            </div>
+          </div>
+          <div>
+            <span class="text-tealLight font-mono text-[9px] block uppercase tracking-wider">Scholarly Reasoning Summary</span>
+            <p class="text-[#a39587] mt-0.5">${reasoning || "Historical document search lookup."}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQAResult(answer, data, memDetails, container) {
+      const sourceCards = (data.retrieved_documents || [])
+        .map(src => `
+          <div class="glass-card p-4 rounded border border-bronzeBorder/30 bg-[#12100e]/30 flex flex-col justify-between hover:border-archGold/50 transition-all cursor-pointer">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="font-serif text-[10px] text-archGold font-bold uppercase tracking-wider">${src.topic}</span>
+                <span class="text-[9px] font-mono text-tealLight bg-tealLight/5 px-2 py-0.5 rounded border border-tealLight/15">${Math.round(src.score * 100)}% Match</span>
+              </div>
+              <p class="text-xs text-[#a39587] line-clamp-3 leading-relaxed">${src.content}</p>
+            </div>
+          </div>
+        `).join("");
+      
+      const html = `
+        <div class="glass-card p-6 rounded space-y-4 animate-fadeIn">
+          <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
+            <span class="font-serif text-archGold font-bold text-sm">🏛️ Scholar RAG Answer</span>
+            <span class="text-xs font-mono text-tealLight">FAISS Core Match</span>
+          </div>
+          <p class="text-sm leading-relaxed text-[#f6efe9]">${answer}</p>
+          
+          ${renderScholarlyMetadata(data.confidence_estimate, data.reasoning_summary, data.sources)}
+
+          <div class="space-y-3 pt-2">
+            <h5 class="text-[9px] font-mono text-[#a39587] uppercase tracking-wider">References & Citations:</h5>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${sourceCards || '<div class="col-span-2 text-xs italic text-[#a39587]">No reference documents matched. Answer generated from parameter weights.</div>'}</div>
+          </div>
+          ${renderMemoryBreakdownDropdown(memDetails)}
+        </div>
+      `;
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function renderReconstructionResult(data, memDetails, container) {
+      const alternatesRows = (data.alternates || [])
+        .map(a => `<div class="flex justify-between border-b border-white/5 pb-1 font-mono text-xs"><span class="text-[#a39587]">${a.text}</span><span class="text-tealLight">${(a.confidence*100).toFixed(0)}%</span></div>`).join("");
+
+      const html = `
+        <div class="glass-card p-6 rounded space-y-4 animate-fadeIn border-l-2 border-archGold">
+          <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
+            <span class="font-serif text-archGold font-bold text-sm">🔎 Epigraphy Reconstructions</span>
+            <span class="text-[9.5px] px-2 py-0.5 rounded bg-black/40 border border-bronzeBorder font-mono text-tealLight">Model: ${data.model}</span>
+          </div>
+          <div class="flex justify-between items-center bg-black/60 p-4 rounded border border-bronzeBorder">
+            <div>
+              <div class="text-[9px] font-mono text-[#a39587] uppercase">Damaged Input</div>
+              <div class="font-mono text-xs">${data.input}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[9px] font-mono text-archGold uppercase">Calculated Prediction</div>
+              <div class="font-serif text-base text-archGold font-bold tracking-wide">${data.prediction}</div>
+            </div>
+          </div>
+
+          ${renderScholarlyMetadata(data.confidence, data.reasoning_summary, data.sources)}
+
+          <p class="text-xs text-[#a39587] leading-relaxed">Historical Epigraph context: ${data.context}</p>
+          
+          <div class="space-y-2 pt-2">
+            <h5 class="text-xs font-bold text-tealLight uppercase tracking-wider">Candidate Alternatives:</h5>
+            <div class="bg-black/30 p-4 rounded border border-bronzeBorder space-y-2">${alternatesRows || '<div class="text-xs text-[#a39587]">No alternative patterns resolved.</div>'}</div>
+          </div>
+          ${renderMemoryBreakdownDropdown(memDetails)}
+        </div>
+      `;
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function setReconstructPreset(txt) {
+      document.getElementById('reconstruct-input').value = txt;
+    }
+
+    async function triggerComparison() {
+      const c1 = document.getElementById('civ1-select').value;
+      const c2 = document.getElementById('civ2-select').value;
+      const resultsDiv = document.getElementById('comparison-results');
+
+      resultsDiv.innerHTML = `<div class="text-center py-6 text-[#a39587] text-xs font-mono animate-pulse">Running comparative analysis matrix...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: `${c1} vs ${c2}`, module: "comparison" }),
+        });
+        const data = await res.json();
+        
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const civ1 = data.module_data.civ1;
+        const civ2 = data.module_data.civ2;
+
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-6 animate-fadeIn">
+            <div class="flex justify-between items-center border-b border-bronzeBorder pb-3">
+              <span class="font-serif text-archGold font-bold text-sm">📊 Dynamic Comparison Summary</span>
+              <span class="text-[10px] font-mono text-tealLight bg-tealLight/5 px-2 py-0.5 rounded border border-tealLight/15">Comparative analysis</span>
+            </div>
+
+            <!-- AI Synthesis Analysis -->
+            <div class="bg-black/30 border border-bronzeBorder p-5 rounded space-y-2">
+              <h4 class="text-xs font-bold text-archGold uppercase font-mono tracking-wider">AI Comparative Synthesis</h4>
+              <p class="text-xs leading-relaxed text-[#f6efe9]">${data.module_data.ai_analysis}</p>
+            </div>
+
+            ${renderScholarlyMetadata(data.module_data.confidence_estimate, data.module_data.reasoning_summary, data.module_data.sources)}
+
+            <div class="grid grid-cols-[1fr_1.2fr] gap-6">
+              <!-- Radar Chart Card -->
+              <div class="glass-card p-4 rounded h-72 flex flex-col justify-between border border-bronzeBorder/30">
+                <h5 class="text-[10px] font-mono text-[#a39587] uppercase tracking-wider">Civilization Radar Scorecard</h5>
+                <div class="relative flex-1">
+                  <canvas id="civ-radar-chart" class="w-full h-full"></canvas>
+                </div>
+              </div>
+
+              <!-- side-by-side matrices -->
+              <div class="space-y-4">
+                <h5 class="text-[10px] font-mono text-[#a39587] uppercase tracking-wider">Trait Cross-Reference</h5>
+                <div class="max-h-64 overflow-y-auto no-scrollbar space-y-2 border border-white/5 p-2 rounded bg-black/25">
+                  ${Object.keys(civ1.categories).map(cat => `
+                    <div class="text-xs border-b border-white/5 pb-2">
+                      <span class="text-archGold font-bold block text-[10px] uppercase font-mono mb-1">${cat}</span>
+                      <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-[#12100e]/30 p-2 rounded"><b class="text-[#a39587] block text-[9px] font-serif">${civ1.name}</b> ${civ1.categories[cat]}</div>
+                        <div class="bg-[#12100e]/30 p-2 rounded"><b class="text-[#a39587] block text-[9px] font-serif">${civ2.name}</b> ${civ2.categories[cat]}</div>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+
+        // Draw Radar Chart
+        setTimeout(() => {
+          const radarCtx = document.getElementById('civ-radar-chart');
+          if (radarChartInstance) radarChartInstance.destroy();
+          radarChartInstance = new Chart(radarCtx, {
+            type: 'radar',
+            data: {
+              labels: data.module_data.radar_categories,
+              datasets: [
+                {
+                  label: civ1.name,
+                  data: civ1.scores,
+                  borderColor: '#d4af37',
+                  backgroundColor: 'rgba(212, 175, 55, 0.15)',
+                  borderWidth: 1.5
+                },
+                {
+                  label: civ2.name,
+                  data: civ2.scores,
+                  borderColor: '#33b5e5',
+                  backgroundColor: 'rgba(51, 181, 229, 0.15)',
+                  borderWidth: 1.5
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: '#a39587', font: { size: 9 } } } },
+              scales: {
+                r: {
+                  angleLines: { color: 'rgba(255,255,255,0.05)' },
+                  grid: { color: 'rgba(255,255,255,0.05)' },
+                  pointLabels: { color: '#a39587', font: { size: 8 } },
+                  ticks: { display: false },
+                  min: 0,
+                  max: 10
+                }
+              }
+            }
+          });
+          lucide.createIcons();
+        }, 80);
+
+      } catch (err) {
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="bg-red-950/20 border border-red-900/50 p-4 rounded text-xs text-[#ff8b8b]">Comparison request failed. Check API hosts.</div>`;
+      }
+    }
+
+    // Load Virtual Museum Catalog
+    let allExhibits = [];
+    async function loadMuseumCatalog() {
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: "list", module: "museum" }),
+        });
+        const data = await res.json();
+        allExhibits = data.module_data.exhibits || [];
+        renderMuseumCatalog(allExhibits);
+      } catch (err) {
+        document.getElementById('exhibits-catalog-grid').innerHTML = '<div class="col-span-3 text-center text-xs text-warnRed">Failed loading catalog assets.</div>';
+      }
+    }
+
+    function renderMuseumCatalog(exhibits) {
+      const grid = document.getElementById('exhibits-catalog-grid');
+      const cards = exhibits.map(ex => `
+        <div onclick="inspectExhibit('${ex.id}')" class="glass-card p-5 rounded cursor-pointer flex flex-col justify-between h-44">
+          <div>
+            <div class="text-[9px] font-mono text-[#a39587] uppercase">${ex.civilization}</div>
+            <h4 class="font-serif text-sm font-bold text-archGold mt-1 leading-snug">${ex.name}</h4>
+            <div class="text-[10px] text-[#a39587] mt-1 line-clamp-1">${ex.material}</div>
+          </div>
+          <div class="text-[10px] font-mono text-tealLight">${ex.period}</div>
+        </div>`).join("");
+      grid.innerHTML = cards || '<div class="col-span-3 text-center text-xs text-[#a39587]">No matching exhibits found.</div>';
+    }
+
+    function filterMuseumCatalog() {
+      const query = document.getElementById('museum-search-input').value.toLowerCase().trim();
+      const filtered = allExhibits.filter(ex => {
+        if (query !== "") {
+          const matchName = ex.name.toLowerCase().includes(query);
+          const matchMaterial = ex.material.toLowerCase().includes(query);
+          const matchPeriod = ex.period.toLowerCase().includes(query);
+          const matchTags = (ex.tags || []).some(t => t.toLowerCase().includes(query));
+          return matchName || matchMaterial || matchPeriod || matchTags;
+        }
+        return true;
+      });
+      renderMuseumCatalog(filtered);
+    }
+
+    async function inspectExhibit(exId) {
+      const viewDiv = document.getElementById('exhibit-inspection-view');
+      viewDiv.innerHTML = `<div class="text-xs font-mono text-[#a39587] animate-pulse">Requesting catalog logs for: ${exId}...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: exId, module: "museum" }),
+        });
+        const data = await res.json();
+        
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const ex = data.module_data.exhibit;
+        const tagsHTML = ex.tags.map(t => `<span class="bg-white/5 border border-white/10 px-2 py-0.5 rounded font-mono text-[9px] text-[#a39587]">#${t}</span>`).join(" ");
+        const suggestionsHTML = (data.module_data.suggestions || [])
+          .map(s => `<button onclick="inspectExhibit('${s.id}')" class="text-left bg-black/40 hover:bg-[#12100e] border border-bronzeBorder/30 p-2.5 rounded text-[11px]"><b class="text-archGold font-serif block">${s.name}</b><span class="text-[#a39587] font-mono text-[9px]">${s.civilization}</span></button>`).join("");
+
+        viewDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-4 animate-fadeIn border-l-2 border-archGold">
+            <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
+              <span class="font-serif text-archGold font-bold text-sm">🔍 Exhibit File: ${ex.name}</span>
+              <span class="text-xs font-mono text-tealLight">${ex.civilization}</span>
+            </div>
+            
+            <!-- Dynamic AI Guided Commentary -->
+            <div class="bg-black/35 border border-bronzeBorder p-4 rounded text-xs leading-relaxed space-y-2">
+              <span class="text-[9px] font-mono text-okGreen uppercase tracking-widest block font-bold">🎙️ AI Curator Audio Commentary</span>
+              <p class="text-[#f6efe9]">${data.module_data.ai_tour}</p>
+            </div>
+
+            ${renderScholarlyMetadata(data.confidence_estimate, data.reasoning_summary, data.sources)}
+            
+            <div class="grid grid-cols-[2fr_1fr] gap-6">
+              <div class="bg-black/40 p-4 rounded border border-bronzeBorder space-y-3.5 text-xs">
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block mb-0.5">Chronology & Estimated Age:</b> ${ex.period} / ${ex.estimated_age}</div>
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block mb-0.5">Material Composition:</b> ${ex.material}</div>
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block mb-0.5">Discovery Details:</b> ${ex.discovery}</div>
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block mb-0.5">Historical Significance:</b> ${ex.historical_significance}</div>
+                <div class="flex gap-1.5 flex-wrap pt-2">${tagsHTML}</div>
+              </div>
+              
+              <!-- Related Suggestions -->
+              <div class="space-y-3">
+                <h5 class="text-[10px] font-mono text-[#a39587] uppercase tracking-wider">Related Artifacts</h5>
+                <div class="flex flex-col gap-2">${suggestionsHTML || '<span class="text-xs italic text-[#a39587]">No similar artifact nodes found.</span>'}</div>
+              </div>
+            </div>
+            
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+        viewDiv.scrollIntoView({ behavior: 'smooth' });
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        viewDiv.innerHTML = `<div class="text-xs text-[#ff8b8b] bg-red-950/20 border border-red-900/50 p-4 rounded">Dossier lookup failed. Check Flask.</div>`;
+      }
+    }
+
+    async function triggerReasoning() {
+      const scenario = document.getElementById('reasoning-query-input').value.trim();
+      if (!scenario) return;
+      const resultsDiv = document.getElementById('reasoning-results');
+
+      resultsDiv.innerHTML = `<div class="text-xs font-mono text-[#a39587] text-center py-6 animate-pulse">Running causal analysis sequence...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: scenario, module: "reasoning" }),
+        });
+        const data = await res.json();
+        
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const nodes = data.module_data.nodes;
+        const stepsHTML = nodes.map((n, idx) => `
+          <div class="flex gap-6 relative step-node animate-fadeIn">
+            <div class="w-10 h-10 rounded-full bg-archGold text-obsidian font-bold flex items-center justify-center font-serif text-sm z-10 select-none">${idx+1}</div>
+            <div class="flex-1 bg-black/40 border border-bronzeBorder p-4 rounded space-y-1 mb-5">
+              <span class="text-[9px] font-mono text-tealLight uppercase tracking-widest">${n.type}</span>
+              <h4 class="font-serif text-sm font-semibold text-archGold">${n.label}</h4>
+              <p class="text-xs text-[#a39587] leading-relaxed">${n.details}</p>
+            </div>
+          </div>
+        `).join("");
+
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-6 mt-4">
+            <div class="border-b border-bronzeBorder pb-3">
+              <h3 class="font-serif text-archGold font-bold text-sm">${data.module_data.title}</h3>
+              <p class="text-[11px] text-[#a39587] mt-1">${data.module_data.description}</p>
+            </div>
+
+            ${renderScholarlyMetadata(data.module_data.confidence_estimate, data.module_data.reasoning_summary, data.module_data.sources)}
+            
+            <div class="space-y-0 pl-2">
+              ${stepsHTML}
+            </div>
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="text-xs text-[#ff8b8b] bg-red-950/20 border border-red-900/50 p-4 rounded">Causal analysis failed.</div>`;
+      }
+    }
+
+    // Consolidated Discovery Analyzer Visual Select + Form Upload
+    let discoverySelectedFile = null;
+    let localClassResult = null;
+
+    function handleDiscoveryImageSelect() {
+      const input = document.getElementById('discovery-image-file');
+      const previewContainer = document.getElementById('discovery-image-preview-container');
+      const previewImg = document.getElementById('discovery-image-preview');
+      const statusEl = document.getElementById('discovery-image-status');
+      const dropzone = document.getElementById('discovery-dropzone');
+
+      if (input.files && input.files[0]) {
+        discoverySelectedFile = input.files[0];
+        statusEl.textContent = `Photo: ${discoverySelectedFile.name}`;
+        dropzone.classList.add('hidden');
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          previewImg.src = e.target.result;
+          previewContainer.classList.remove('hidden');
+        };
+        reader.readAsDataURL(discoverySelectedFile);
+      }
+    }
+
+    function clearDiscoveryImage(event) {
+      if (event) event.stopPropagation();
+      discoverySelectedFile = null;
+      localClassResult = null;
+      document.getElementById('discovery-image-file').value = "";
+      document.getElementById('discovery-image-preview-container').classList.add('hidden');
+      document.getElementById('discovery-vision-output').classList.add('hidden');
+      document.getElementById('discovery-dropzone').classList.remove('hidden');
+      document.getElementById('discovery-image-status').textContent = "No image loaded";
+    }
+
+    async function runImageClassification() {
+      if (!discoverySelectedFile) return;
+      
+      const classifierBtn = document.getElementById('discovery-classify-btn');
+      classifierBtn.textContent = "Classifying...";
+      
+      const formData = new FormData();
+      formData.append('image', discoverySelectedFile);
+
+      try {
+        const res = await fetch(`${API_URL}/api/artifact-analyze`, {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        
+        classifierBtn.textContent = "Run Classifier Net";
+        if (data.error && data.confidence === 50.0) {
+          alert("fallback classifier loaded.");
+        }
+        
+        localClassResult = {
+          prediction: data.prediction,
+          confidence: data.confidence
+        };
+
+        const outBox = document.getElementById('discovery-vision-output');
+        const classEl = document.getElementById('disc-pred-class');
+        const confEl = document.getElementById('disc-pred-conf');
+        
+        classEl.textContent = data.prediction.replace('_', ' ');
+        confEl.textContent = `${data.confidence}%`;
+        
+        if (data.prediction === 'artifact') {
+          classEl.className = 'font-serif font-bold uppercase text-okGreen';
+        } else {
+          classEl.className = 'font-serif font-bold uppercase text-warnRed';
+        }
+        
+        outBox.classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        classifierBtn.textContent = "Run Classifier Net";
+        alert("Server failed to compute vision model prediction.");
+      }
+    }
+
+    async function triggerDiscoveryAnalysis() {
+      const desc = document.getElementById('disc-desc').value.trim();
+      const notes = document.getElementById('disc-notes').value.trim();
+      const clues = document.getElementById('disc-clues').value.trim();
+      const resultsDiv = document.getElementById('discovery-results');
+
+      if (!desc && !discoverySelectedFile) {
+        alert("Please enter description parameters or upload a site photo.");
+        return;
+      }
+
+      resultsDiv.innerHTML = `<div class="text-xs font-mono text-[#a39587] text-center py-6 animate-pulse">Running unified excavation diagnostics...</div>`;
+
+      // Formulate payload
+      const payload = {
+        message: desc,
+        module: "discovery",
+        description: desc,
+        notes: notes,
+        clues: clues
+      };
+
+      if (localClassResult) {
+        payload.image_prediction = localClassResult.prediction;
+        payload.image_confidence = localClassResult.confidence;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const r = data.module_data;
+        const confidencePct = Math.round(r.confidence_estimate * 100);
+
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-6 animate-fadeIn">
+            <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
+              <span class="font-serif text-archGold font-bold text-sm">🏺 Excavation Discovery dossier</span>
+              <span class="text-xs px-2.5 py-1 rounded bg-black/40 border border-bronzeBorder font-mono font-bold text-tealLight">Confidence Index: ${confidencePct}%</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-black/40 p-4 rounded border border-bronzeBorder space-y-2 text-xs">
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block">Estimated Source Civ:</b> <span class="text-archGold font-serif text-sm">${r.civilization}</span></div>
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block">Estimated Era/Period:</b> ${r.period}</div>
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block">Cultural Purpose:</b> ${r.purpose}</div>
+              </div>
+              <div class="bg-black/40 p-4 rounded border border-bronzeBorder text-xs space-y-2 flex flex-col justify-between">
+                <div><b class="text-[#a39587] uppercase text-[9px] tracking-wider block">Diagnostic Significance:</b> ${r.significance}</div>
+              </div>
+            </div>
+
+            ${renderScholarlyMetadata(r.confidence_estimate, r.reasoning_summary, r.sources)}
+
+            <div class="bg-black/20 p-4 border border-white/5 rounded text-xs leading-relaxed">
+              <b class="text-tealLight uppercase text-[9px] font-mono tracking-widest block mb-1.5">Analytical Report Summary</b>
+              <p class="text-[#f6efe9]">${r.summary_report}</p>
+            </div>
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="text-xs text-warnRed bg-red-950/20 border border-red-900/50 p-4 rounded">Discovery analysis failed.</div>`;
+      }
+    }
+
+    // Ancient Language Assistant Controller
+    async function triggerAncientLanguage() {
+      const lang = document.getElementById('lang-select').value;
+      const text = document.getElementById('lang-text-input').value.trim();
+      const resultsDiv = document.getElementById('lang-results');
+
+      if (!text) {
+        alert("Please enter a scroll fragment to translate.");
+        return;
+      }
+
+      resultsDiv.innerHTML = `<div class="text-xs font-mono text-[#a39587] text-center py-6 animate-pulse">Consulting translation sequence models...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, module: "ancient_languages", language: lang, text: text }),
+        });
+        const data = await res.json();
+
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const r = data.module_data;
+        const warningHTML = r.warning ? `
+          <div class="bg-yellow-950/20 border border-yellow-800/35 p-3 rounded text-[10px] text-[#ffd166] font-sans flex items-start gap-2.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-[#ffd166] flex-shrink-0"></i>
+            <span>${r.warning}</span>
+          </div>` : "";
+
+        // Grammatical breakdown list
+        let grammarHTML = "";
+        if (r.grammar_breakdown && Object.keys(r.grammar_breakdown).length > 0) {
+          grammarHTML = Object.entries(r.grammar_breakdown).map(([word, parse]) => `
+            <div class="flex flex-col border-b border-white/5 pb-1">
+              <span class="font-serif font-bold text-archGold text-xs">${word}</span>
+              <span class="text-[#a39587] text-[10px]">${parse}</span>
+            </div>`).join("");
+        } else {
+          grammarHTML = `<span class="italic text-[#a39587] text-xs">Grammatical parses unavailable.</span>`;
+        }
+
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-6 animate-fadeIn">
+            <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
+              <span class="font-serif text-archGold font-bold text-sm">🌐 Translation & Grammatical Analysis</span>
+              <span class="text-[9.5px] px-2 py-0.5 rounded bg-black/40 border border-bronzeBorder font-mono text-tealLight">Model: ${r.model_used}</span>
+            </div>
+
+            ${warningHTML}
+
+            <div class="grid grid-cols-[1.5fr_1fr] gap-6">
+              <!-- Translation details -->
+              <div class="space-y-4">
+                <div class="bg-black/50 p-4 rounded border border-white/5">
+                  <span class="text-[#a39587] text-[9px] font-mono block uppercase">Original Fragment</span>
+                  <p class="font-serif text-sm italic text-[#f6efe9] mt-1">"${r.original_text}"</p>
+                </div>
+                
+                <div class="bg-black/50 p-4 rounded border border-white/5">
+                  <span class="text-archGold text-[9px] font-mono block uppercase">English Translation</span>
+                  <p class="font-serif text-sm font-bold text-archGold mt-1">"${r.translation}"</p>
+                </div>
+              </div>
+
+              <!-- Grammar details -->
+              <div class="bg-black/40 p-4 rounded border border-bronzeBorder space-y-3">
+                <h5 class="text-[10px] font-mono text-[#a39587] uppercase tracking-wider">Grammatical Breakdown</h5>
+                <div class="space-y-2 max-h-40 overflow-y-auto no-scrollbar">${grammarHTML}</div>
+              </div>
+            </div>
+
+            <div class="bg-black/25 p-4 rounded border border-white/5 space-y-2 text-xs">
+              <h5 class="text-[9px] font-mono text-tealLight uppercase tracking-widest block font-bold">Historical & Cultural Interpretation</h5>
+              <p class="text-[#a39587] leading-relaxed">${r.interpretation}</p>
+              
+              <div class="border-t border-white/5 pt-2.5 mt-2.5 text-[10px] text-[#a39587]">
+                <b class="text-archGold font-serif">Historical Context:</b> ${r.historical_context}
+              </div>
+            </div>
+
+            ${renderScholarlyMetadata(r.confidence_estimate, "Resolved parsing logic via model vocabularies.", r.sources)}
+
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="text-xs text-warnRed bg-red-950/20 border border-red-900/50 p-4 rounded">Translation request failed.</div>`;
+      }
+    }
+
+    async function triggerEvolutionAnalysis() {
+      const cat = document.getElementById('evolution-category').value;
+      const civ = document.getElementById('evolution-subject').value.trim();
+      const resultsDiv = document.getElementById('evolution-results');
+
+      if (!civ) {
+        alert("Please enter a civilization or subject.");
+        return;
+      }
+
+      resultsDiv.innerHTML = `<div class="text-xs font-mono text-[#a39587] text-center py-6 animate-pulse">Modeling cultural evolutionary pathway...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: `${cat} in ${civ}`, module: "evolution", category: cat, civilization: civ }),
+        });
+        const data = await res.json();
+
+        updateMetrics(data.agent_stats);
+        renderLiveMemoryMonitor(data.memory_details, data.persistent_memory, data.consolidation_log);
+
+        const r = data.module_data;
+        const stagesHTML = (r.stages || []).map(s => `
+          <div class="glass-card p-4 rounded border border-bronzeBorder space-y-2 flex-1 min-w-[200px] animate-fadeIn">
+            <div class="flex justify-between items-center">
+              <span class="text-archGold font-bold text-xs font-serif">Stage ${s.stage_number}</span>
+              <span class="text-[9px] font-mono text-tealLight border border-tealLight/20 px-2 py-0.5 rounded">${s.era}</span>
+            </div>
+            <h4 class="font-serif font-bold text-xs text-[#f6efe9]">${s.label}</h4>
+            <p class="text-[11px] text-[#a39587] leading-relaxed">${s.explanation}</p>
+            <div class="text-[9px] font-mono text-okGreen mt-2"><span class="text-[#a39587]">Catalyst:</span> ${s.catalyst}</div>
+          </div>
+        `).join("");
+
+        resultsDiv.innerHTML = `
+          <div class="glass-card p-6 rounded space-y-6 mt-4">
+            <div class="border-b border-bronzeBorder pb-3">
+              <h3 class="font-serif text-archGold font-bold text-sm">${r.title}</h3>
+              <p class="text-[11px] text-[#a39587] mt-1">${r.summary}</p>
+            </div>
+
+            ${renderScholarlyMetadata(r.confidence_estimate, r.reasoning_summary, r.sources)}
+
+            <div class="flex flex-wrap gap-4">${stagesHTML}</div>
+            ${renderMemoryBreakdownDropdown(data.memory_details)}
+          </div>
+        `;
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="text-xs text-warnRed bg-red-950/20 border border-red-900/50 p-4 rounded">Evolution modeling failed.</div>`;
+      }
+    }
+
+    // AI Research Workspace Notes
+    async function loadWorkspaceNotes() {
+      try {
+        const res = await fetch(`${API_URL}/workspace/notes`);
+        currentNotes = await res.json();
+        renderWorkspaceNotesList();
+      } catch (err) {
+        console.error("Notes load failed.");
+      }
+    }
+
+    function renderWorkspaceNotesList() {
+      const container = document.getElementById('notes-list-container');
+      const items = currentNotes.map(n => `
+        <div onclick="selectWorkspaceNote('${n.id}')" class="glass-card p-3.5 rounded cursor-pointer border-l-2 border-bronzeBorder hover:border-archGold transition-all">
+          <h4 class="text-xs font-serif font-bold text-archGold line-clamp-1">${n.title}</h4>
+          <div class="flex justify-between items-center text-[9px] font-mono text-[#a39587] mt-1.5">
+            <span>${n.updated_at.split(" ")[0]}</span>
+            <span>${n.tags.slice(0,2).map(t => `#${t}`).join(" ")}</span>
+          </div>
+        </div>
+      `).join("");
+      container.innerHTML = items || `<p class="text-xs italic text-[#a39587] text-center pt-6">No saved research notes.</p>`;
+    }
+
+    function selectWorkspaceNote(noteId) {
+      const note = currentNotes.find(n => n.id === noteId);
+      if (!note) return;
+      document.getElementById('note-id').value = note.id;
+      document.getElementById('note-title').value = note.title;
+      document.getElementById('note-tags').value = note.tags.join(", ");
+      document.getElementById('note-content').value = note.content;
+    }
+
+    function createNewNote() {
+      document.getElementById('note-id').value = "new";
+      document.getElementById('note-title').value = "";
+      document.getElementById('note-tags').value = "";
+      document.getElementById('note-content').value = "";
+    }
+
+    async function saveCurrentNote() {
+      const noteId = document.getElementById('note-id').value;
+      const title = document.getElementById('note-title').value.trim();
+      const content = document.getElementById('note-content').value.trim();
+      const tags = document.getElementById('note-tags').value.split(",").map(t => t.trim()).filter(t => t !== "");
+
+      if (!title || !content) {
+        alert("Title and content are required.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/workspace/notes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: noteId, title: title, content: content, tags: tags })
+        });
+        const data = await res.json();
+        
+        alert("Note saved successfully.");
+        loadWorkspaceNotes();
+        document.getElementById('note-id').value = data.note.id;
+      } catch (err) {
+        alert("Failed to save note.");
+      }
+    }
+
+    async function deleteCurrentNote() {
+      const noteId = document.getElementById('note-id').value;
+      if (noteId === "new") {
+        createNewNote();
+        return;
+      }
+
+      if (!confirm("Are you sure you want to delete this research note?")) return;
+
+      try {
+        await fetch(`${API_URL}/workspace/notes/${noteId}`, { method: "DELETE" });
+        createNewNote();
+        loadWorkspaceNotes();
+      } catch (err) {
+        alert("Failed to delete note.");
+      }
+    }
+
+    function triggerExport(format) {
+      const noteId = document.getElementById('note-id').value;
+      if (noteId === "new") {
+        alert("Save the note before exporting.");
+        return;
+      }
+      window.open(`${API_URL}/workspace/notes/${noteId}/export/${format}`, '_blank');
+    }
+
+    function toggleDropdown(btn) {
+      const dropdown = btn.nextElementSibling;
+      const isClosed = dropdown.classList.contains('hidden');
+      if (isClosed) {
+        dropdown.classList.remove('hidden');
+        btn.innerHTML = `<span>▲ Hide Memory Details</span>`;
+      } else {
+        dropdown.classList.add('hidden');
+        btn.innerHTML = `<span>▼ View Memory Details</span>`;
+      }
+    }
+
+    function renderMemoryBreakdownDropdown(memDetails) {
+      const rows = memDetails.map(m => {
+        const impPct = Math.round(m.importance * 100);
+        const barColor = impPct >= 65 ? "bg-okGreen" : impPct >= 35 ? "bg-[#ffd166]" : "bg-warnRed";
+        return `
+          <div class="concept-row text-[11px] font-mono flex items-center justify-between py-1.5 border-b border-white/5">
+            <span class="text-tealLight font-semibold min-w-[100px]">${m.concept}</span>
+            <span class="text-[#a39587] text-[10px]">freq: ${m.frequency}</span>
+            <div class="w-16 h-1 bg-white/5 rounded overflow-hidden">
+              <div class="h-full ${barColor}" style="width: ${impPct}%"></div>
+            </div>
+            <span class="font-bold text-[#f6efe9]">${m.importance}</span>
+            <span class="action-badge badge-${m.action}">${m.action}</span>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="space-y-1">
+          <button onclick="toggleDropdown(this)" class="text-[10px] font-mono text-archGold hover:underline flex items-center gap-1">
+            <span>▼ View Memory Details</span>
+          </button>
+          <div class="hidden bg-black/80 border border-bronzeBorder rounded p-4 space-y-4 max-w-2xl">
+            <div>
+              <h5 class="text-[9px] font-mono text-archGold uppercase tracking-widest mb-2">Evaluated Historical Lemmas</h5>
+              ${rows}
+            </div>
+            <div>
+              <h5 class="text-[9px] font-mono text-tealLight uppercase tracking-widest mb-1.5">Decision Explanations</h5>
+              <ul class="reasons-list text-[10px] text-[#a39587] space-y-1">
+                ${(memDetails[0]?.reasons || []).map(r => `<li>• ${r}</li>`).join("")}
+              </ul>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderLiveMemoryMonitor(working, persistent, log) {
+      const wList = document.getElementById('workingMemoryList');
+      if (!working || working.length === 0) {
+        wList.innerHTML = `<p class="text-xs text-[#a39587] italic">No active concept logs in buffer.</p>`;
+      } else {
+        wList.innerHTML = working.map(w => {
+          const impPct = Math.round(w.importance * 100);
+          const barColor = impPct >= 65 ? "bg-okGreen" : impPct >= 35 ? "bg-[#ffd166]" : "bg-warnRed";
+          return `
+            <div class="glass-card p-3 rounded flex flex-col gap-2">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-mono text-tealLight font-semibold">${w.concept}</span>
+                <span class="action-badge badge-${w.action} text-[9px] py-0.5 px-2">${w.action}</span>
+              </div>
+              <div class="flex justify-between items-center text-[10px] font-mono text-[#a39587]">
+                <span>freq: ${w.frequency} // rec: ${w.recency}</span>
+                <div class="flex items-center gap-1.5">
+                  <div class="w-12 h-1 bg-white/5 rounded overflow-hidden">
+                    <div class="h-full ${barColor}" style="width:${impPct}%"></div>
+                  </div>
+                  <span>${w.importance}</span>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      document.querySelectorAll('.home-working-cnt').forEach(el => el.textContent = working ? working.length : 0);
+
+      const pList = document.getElementById('persistentMemoryList');
+      if (!persistent || persistent.length === 0) {
+        pList.innerHTML = `<p class="text-xs text-[#a39587] italic">No consolidated memories.</p>`;
+      } else {
+        pList.innerHTML = persistent.map(p => `
+          <div class="glass-card p-2 px-3 rounded flex justify-between items-center text-xs font-mono border-l-2 border-archGold">
+            <span class="text-archGold font-semibold">${p.concept}</span>
+            <span class="text-[#a39587] text-[10px]">freq: ${p.frequency}</span>
+          </div>`).join("");
+      }
+      document.querySelectorAll('.home-persistent-cnt').forEach(el => el.textContent = persistent ? persistent.length : 0);
+
+      const lList = document.getElementById('decisionLogList');
+      if (log && log.length > 0) {
+        const stream = log.map(l => {
+          const color = l.action === "STORE" ? "text-okGreen" : l.action === "REINFORCE" ? "text-[#ffd166]" : "text-warnRed";
+          return `
+            <div class="text-[10px] font-mono border-b border-white/5 py-1.5 flex items-center justify-between">
+              <span class="${color}">●</span>
+              <span class="text-tealLight font-semibold">${l.concept}</span>
+              <span class="action-badge badge-${l.action} text-[8px] py-0.5 px-1.5">${l.action}</span>
+              <span class="text-[#a39587]">${l.importance}</span>
+            </div>`;
+        }).join("");
+        lList.innerHTML = stream + lList.innerHTML;
+      }
+      updateQChart(working);
+    }
+
+    async function refreshMemoryData() {
+      try {
+        const res = await fetch(`${API_URL}/memory`);
+        const data = await res.json();
+        renderLiveMemoryMonitor(data.working, data.persistent, []);
+      } catch (err) {
+        console.error("Failed fetching memory diagnostic endpoints.");
+      }
+    }
+
+    function updateMetrics(stats) {
+      if (!stats) return;
+      document.getElementById('head-steps').textContent = stats.steps;
+      document.getElementById('rl-steps').textContent = stats.steps;
+      document.getElementById('rl-epsilon').textContent = stats.epsilon;
+      document.getElementById('rl-reward').textContent = stats.avg_reward;
+
+      const stepNum = stats.steps;
+      if (agentHistory.steps.length === 0 || agentHistory.steps[agentHistory.steps.length - 1] !== stepNum) {
+        agentHistory.steps.push(stepNum);
+        agentHistory.rewards.push(parseFloat(stats.avg_reward) || 0.0);
+        agentHistory.epsilons.push(parseFloat(stats.epsilon) || 0.0);
+
+        if (agentHistory.steps.length > 30) {
+          agentHistory.steps.shift();
+          agentHistory.rewards.shift();
+          agentHistory.epsilons.shift();
+        }
+        updatePerformanceCurves();
+      }
+    }
+
+    async function resetWorkstation() {
+      if (!confirm("Are you sure you want to clear the entire memory engine? This resets Q-values and vocabulary lists.")) return;
+      
+      try {
+        await fetch(`${API_URL}/reset`, { method: "POST" });
+        refreshMemoryData();
+        agentHistory = { steps: [], rewards: [], epsilons: [] };
+        if (perfChartInstance) {
+          perfChartInstance.data.labels = ['0'];
+          perfChartInstance.data.datasets[0].data = [0.0];
+          perfChartInstance.data.datasets[1].data = [0.3];
+          perfChartInstance.update();
+        }
+        updateMetrics({ steps: 0, epsilon: 0.300, avg_reward: "—" });
+        document.getElementById('decisionLogList').innerHTML = `<p class="text-xs text-[#a39587] italic font-mono">Workstation reset.</p>`;
+      } catch (err) {
+        alert("Reset command failed.");
+      }
+    }
+
+    function loadTimelineItems(filter) {
+      const list = document.getElementById('timeline-list');
+      const filtered = filter === 'all' ? TIMELINE_DATASETS : TIMELINE_DATASETS.filter(t => t.tag === filter);
+
+      list.innerHTML = filtered.map(t => `
+        <div class="relative pl-6 border-l border-archGold/30 py-2 animate-fadeIn">
+          <div class="absolute w-3.5 h-3.5 bg-obsidian border-2 border-archGold rounded-full -left-[8px] top-4"></div>
+          <span class="text-[9px] font-mono uppercase bg-archGold/5 text-archGold border border-bronzeBorder px-2.5 py-0.5 rounded">${t.era}</span>
+          <h4 class="font-serif font-bold text-base mt-2 text-archGold">${t.name}</h4>
+          <span class="text-xs text-tealLight font-mono block mt-1">Geographic Region: ${t.region}</span>
+          <p class="text-xs text-[#a39587] leading-relaxed mt-2 max-w-2xl">${t.desc}</p>
+        </div>
+      `).join("");
+    }
+
+    function filterTimeline(tag, btn) {
+      document.querySelectorAll('[id^="tl-btn-"]').forEach(b => {
+        b.classList.remove('bg-archGold', 'text-obsidian', 'font-bold');
+        b.classList.add('bg-[#12100e]', 'text-[#a39587]');
+      });
+      btn.classList.remove('bg-[#12100e]', 'text-[#a39587]');
+      btn.classList.add('bg-archGold', 'text-obsidian', 'font-bold');
+      loadTimelineItems(tag);
+    }
+
+    function initQChart() {
+      const ctx = document.getElementById('q-agent-chart');
+      if (!ctx) return;
+
+      if (qChartInstance) {
+        qChartInstance.destroy();
+      }
+
+      qChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['REMOVE (0)', 'STORE (1)', 'REINFORCE (2)'],
+          datasets: [{
+            label: 'Action Allocations',
+            data: [0, 0, 0],
+            backgroundColor: [
+              'rgba(255, 139, 139, 0.25)',
+              'rgba(133, 227, 178, 0.25)',
+              'rgba(255, 209, 102, 0.25)'
+            ],
+            borderColor: [
+              '#ff8b8b',
+              '#85e3b2',
+              '#ffd166'
+            ],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: { color: '#a39587', font: { size: 9 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#a39587', font: { size: 9 } }
+            }
+          }
+        }
+      });
+    }
+
+    function updateQChart(working) {
+      if (!qChartInstance) return;
+      let removeCnt = 0;
+      let storeCnt = 0;
+      let reinforceCnt = 0;
+      if (working && working.length > 0) {
+        working.forEach(w => {
+          if (w.action === 'REMOVE') removeCnt++;
+          else if (w.action === 'STORE') storeCnt++;
+          else if (w.action === 'REINFORCE') reinforceCnt++;
+        });
+      }
+      qChartInstance.data.datasets[0].data = [removeCnt, storeCnt, reinforceCnt];
+      qChartInstance.update();
+    }
+
+    function initPerformanceChart() {
+      const ctx = document.getElementById('agent-performance-chart');
+      if (!ctx) return;
+
+      if (perfChartInstance) {
+        perfChartInstance.destroy();
+      }
+
+      perfChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: agentHistory.steps.length > 0 ? agentHistory.steps : ['0'],
+          datasets: [
+            {
+              label: 'Average Reward',
+              data: agentHistory.rewards.length > 0 ? agentHistory.rewards : [0.0],
+              borderColor: '#85e3b2',
+              backgroundColor: 'rgba(133, 227, 178, 0.05)',
+              borderWidth: 1.5,
+              tension: 0.3,
+              fill: true,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Epsilon (Exploration)',
+              data: agentHistory.epsilons.length > 0 ? agentHistory.epsilons : [0.3],
+              borderColor: '#33b5e5',
+              backgroundColor: 'rgba(51, 181, 229, 0.05)',
+              borderWidth: 1.5,
+              tension: 0.1,
+              fill: false,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, labels: { color: '#a39587', font: { size: 9 } } } },
+          scales: {
+            y: {
+              type: 'linear',
+              display: true,
+              position: 'left',
+              grid: { color: 'rgba(255,255,255,0.03)' },
+              ticks: { color: '#85e3b2', font: { size: 9 } }
+            },
+            y1: {
+              type: 'linear',
+              display: true,
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#33b5e5', font: { size: 9 } },
+              min: 0,
+              max: 0.35
+            },
+            x: {
+              grid: { color: 'rgba(255,255,255,0.03)' },
+              ticks: { color: '#a39587', font: { size: 9 } }
+            }
+          }
+        }
+      });
+    }
+
+    function updatePerformanceCurves() {
+      if (!perfChartInstance) return;
+      perfChartInstance.data.labels = agentHistory.steps;
+      perfChartInstance.data.datasets[0].data = agentHistory.rewards;
+      perfChartInstance.data.datasets[1].data = agentHistory.epsilons;
+      perfChartInstance.update();
+    }
+
+    function initTimelineChart() {
+      const ctx = document.getElementById('timeline-chart');
+      if (!ctx) return;
+
+      if (timelineChartInstance) {
+        timelineChartInstance.destroy();
+      }
+
+      timelineChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Mesopotamia', 'Indus Valley', 'Ancient Egypt', 'Greece', 'Roman Empire', 'Gupta Empire'],
+          datasets: [{
+            label: 'Timeline Span (BCE / CE)',
+            data: [
+              [-3500, -539],
+              [-3300, -1900],
+              [-3100, -30],
+              [-800, -146],
+              [-27, 476],
+              [319, 550]
+            ],
+            backgroundColor: 'rgba(212, 175, 55, 0.25)',
+            borderColor: '#d4af37',
+            borderWidth: 1.5,
+            borderRadius: 4,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const val = context.raw;
+                  const start = val[0] < 0 ? `${Math.abs(val[0])} BCE` : `${val[0]} CE`;
+                  const end = val[1] < 0 ? `${Math.abs(val[1])} BCE` : `${val[1]} CE`;
+                  return `${context.label}: ${start} to ${end}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(255,255,255,0.03)' },
+              ticks: {
+                color: '#a39587',
+                font: { size: 9 },
+                callback: function(value) {
+                  return value < 0 ? `${Math.abs(value)} BCE` : `${value} CE`;
+                }
+              }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#a39587', font: { size: 9 } }
+            }
+          }
+        }
+      });
+    }
+
+    // Demo Mode Automated Actions
+    function triggerDemoCase(demoType) {
+      if (demoType === 'chat') {
+        tabChange('chat', document.querySelector('button[onclick*="chat"]'));
+        const inp = document.getElementById('chat-input');
+        inp.value = "Why did the Maurya Empire collapse?";
+        setTimeout(() => sendChatMessage('default', 'chat-input', 'chat-messages'), 400);
+      }
+      else if (demoType === 'comparison') {
+        tabChange('comparison', document.querySelector('button[onclick*="comparison"]'));
+        document.getElementById('civ1-select').value = 'maurya';
+        document.getElementById('civ2-select').value = 'roman';
+        setTimeout(triggerComparison, 400);
+      }
+      else if (demoType === 'reconstruct') {
+        tabChange('decipherment', document.querySelector('button[onclick*="decipherment"]'));
+        document.getElementById('reconstruct-input').value = "The king ____ the temple";
+        setTimeout(() => sendChatMessage('reconstruction', 'reconstruct-input', 'reconstruct-results'), 400);
+      }
+      else if (demoType === 'translation') {
+        tabChange('ancient-languages', document.querySelector('button[onclick*="ancient-languages"]'));
+        document.getElementById('lang-select').value = 'latin';
+        document.getElementById('lang-text-input').value = "Alea iacta est";
+        setTimeout(triggerAncientLanguage, 400);
+      }
+      else if (demoType === 'discovery') {
+        tabChange('discovery', document.querySelector('button[onclick*="discovery"]'));
+        
+        // Populate demo form notes
+        document.getElementById('disc-desc').value = "A square soapstone seal featuring a unicorn and inscriptions.";
+        document.getElementById('disc-notes').value = "Found at Harappa, Sector G, 1.8 meters depth.";
+        document.getElementById('disc-clues').value = "Found in close proximity to Indus script potsherds.";
+        
+        // Mock image classification results to simulate TF model detection
+        localClassResult = {
+          prediction: 'artifact',
+          confidence: 96.50
+        };
+        
+        const outBox = document.getElementById('discovery-vision-output');
+        const classEl = document.getElementById('disc-pred-class');
+        const confEl = document.getElementById('disc-pred-conf');
+        classEl.textContent = 'artifact';
+        confEl.textContent = '96.5%';
+        classEl.className = 'font-serif font-bold uppercase text-okGreen';
+        outBox.classList.remove('hidden');
+
+        // Trigger analysis
+        setTimeout(triggerDiscoveryAnalysis, 400);
+      }
+      else if (demoType === 'persona') {
+        tabChange('persona', document.querySelector('button[onclick*="persona"]'));
+        setTimeout(() => {
+          const chanakyaCard = document.querySelector('[onclick*="selectPersona(\'chanakya\'"]');
+          if (chanakyaCard) selectPersona('chanakya', chanakyaCard);
+          selectPersonaMode('speak_like', document.querySelector('button[onclick*="speak_like"]'));
+          document.getElementById('persona-chat-input').value = "How do you ensure state stability and manage treasury?";
+          setTimeout(sendPersonaMessage, 400);
+        }, 200);
+      }
+      else if (demoType === 'graph') {
+        tabChange('graph', document.querySelector('button[onclick*="graph"]'));
+        setTimeout(() => {
+          loadGraphPreset('mohenjo-daro');
+        }, 200);
+      }
+    }
+  </script>
+</body>
+</html>
