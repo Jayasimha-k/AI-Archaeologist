@@ -114,10 +114,24 @@ def chat():
         module_data = res
         concepts.extend([{"concept": c, "keyword_flag": 1 if c in IMPORTANCE_KEYWORDS else 0} for c in res["concepts"]])
     elif module == "reconstruction":
+        logger.info(f"Executing language reconstruction for input: '{user_input}'")
         res = archaeologist_engine.run_language_reconstruction(user_input)
-        response = f"Reconstructed Inscription: {res['prediction']}" if res['prediction'] != 'N/A' else res['message']
+        logger.info(f"Reconstruction result generated: {res}")
+        response = f"Reconstructed Inscription: {res.get('prediction', 'N/A')}"
         module_data = res
-        concepts.extend([{"concept": c, "keyword_flag": 1 if c in IMPORTANCE_KEYWORDS else 0} for c in res["concepts"]])
+        
+        raw_concepts = res.get("concepts", [])
+        concepts_list = []
+        for c in raw_concepts:
+            if isinstance(c, dict):
+                concepts_list.append(c.get("concept") or c.get("name") or str(c))
+            else:
+                concepts_list.append(str(c))
+                
+        if not concepts_list:
+            concepts_list = [item["concept"] for item in extract_concepts(res.get("prediction", ""))]
+            
+        concepts.extend([{"concept": c, "keyword_flag": 1 if c in IMPORTANCE_KEYWORDS else 0} for c in concepts_list])
     elif module == "discovery":
         # Excavation notes parser with optional classification image metadata
         desc = data.get("description", "")

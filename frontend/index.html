@@ -2268,19 +2268,26 @@
     }
 
     function renderReconstructionResult(data, memDetails, container) {
-      const alternatesRows = (data.alternates || [])
+      const alternativesList = data.alternates || (data.alternatives || []).map(alt => ({
+        text: alt.text || alt.word,
+        confidence: alt.confidence > 1 ? alt.confidence / 100.0 : alt.confidence
+      }));
+      const alternatesRows = alternativesList
         .map(a => `<div class="flex justify-between border-b border-white/5 pb-1 font-mono text-xs"><span class="text-[#a39587]">${a.text}</span><span class="text-tealLight">${(a.confidence*100).toFixed(0)}%</span></div>`).join("");
+
+      const displayConf = data.confidence > 1 ? data.confidence / 100.0 : data.confidence;
+      const displayReasoning = data.reasoning_summary || data.explanation;
 
       const html = `
         <div class="glass-card p-6 rounded space-y-4 animate-fadeIn border-l-2 border-archGold">
           <div class="border-b border-bronzeBorder pb-3 flex justify-between items-center">
             <span class="font-serif text-archGold font-bold text-sm">🔎 Epigraphy Reconstructions</span>
-            <span class="text-[9.5px] px-2 py-0.5 rounded bg-black/40 border border-bronzeBorder font-mono text-tealLight">Model: ${data.model}</span>
+            <span class="text-[9.5px] px-2 py-0.5 rounded bg-black/40 border border-bronzeBorder font-mono text-tealLight">Model: ${data.model || 'Reconstruction Engine'}</span>
           </div>
           <div class="flex justify-between items-center bg-black/60 p-4 rounded border border-bronzeBorder">
             <div>
               <div class="text-[9px] font-mono text-[#a39587] uppercase">Damaged Input</div>
-              <div class="font-mono text-xs">${data.input}</div>
+              <div class="font-mono text-xs">${data.input || 'N/A'}</div>
             </div>
             <div class="text-right">
               <div class="text-[9px] font-mono text-archGold uppercase">Calculated Prediction</div>
@@ -2288,9 +2295,9 @@
             </div>
           </div>
 
-          ${renderScholarlyMetadata(data.confidence, data.reasoning_summary, data.sources)}
+          ${renderScholarlyMetadata(displayConf, displayReasoning, data.sources)}
 
-          <p class="text-xs text-[#a39587] leading-relaxed">Historical Epigraph context: ${data.context}</p>
+          <p class="text-xs text-[#a39587] leading-relaxed">Historical Epigraph context: ${data.context || 'N/A'}</p>
           
           <div class="space-y-2 pt-2">
             <h5 class="text-xs font-bold text-tealLight uppercase tracking-wider">Candidate Alternatives:</h5>
