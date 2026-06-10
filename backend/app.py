@@ -1,5 +1,6 @@
 import os
 import numpy as np
+import logging
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 
@@ -13,6 +14,10 @@ from backend.archaeologist import ArchaeologistEngine
 from backend.llm_provider import GroqProvider
 from backend.artifact_classifier import load_model, predict_image
 
+# Configure logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("backend.app")
+
 app = Flask(__name__)
 CORS(app)
 
@@ -22,8 +27,8 @@ env = MemoryEnv()
 llm_provider = GroqProvider()
 archaeologist_engine = ArchaeologistEngine()
 
-# Pre-load the custom Keras image classifier model
-load_model()
+# TensorFlow CNN model is lazy-loaded on the first image analysis endpoint call to optimize startup time
+logger.info("Flask application initialized with lazy-loading enabled.")
 
 conversation_history = []
 MAX_HISTORY = 4
@@ -62,7 +67,7 @@ Scholar Answer:"""
     try:
         return llm_provider.generate(prompt, system_prompt=system_prompt, temperature=0.3)
     except Exception as e:
-        print(f"Error in conversation response generation: {e}")
+        logger.error(f"Error in conversation response generation: {e}", exc_info=True)
         if history:
             return f"Based on our conversation — {history[-1]['bot']}"
         if relevant:
@@ -319,7 +324,7 @@ def analyze_artifact():
         # Run local classifier
         res = predict_image(image_file)
         if "error" in res and res.get("confidence") == 50.0:
-            print(f"Prediction fallback active: {res.get('error')}")
+            logger.warning(f"Prediction fallback active: {res.get('error')}")
             
         pred_class = res["prediction"]
         confidence = res["confidence"]
@@ -404,7 +409,7 @@ Include educational language, and cover historical/cultural significance, resear
         })
         
     except Exception as e:
-        print(f"Error in api/artifact-analyze route: {e}")
+        logger.error(f"Error in api/artifact-analyze route: {e}", exc_info=True)
         return jsonify({"error": f"Failed to analyze image: {str(e)}"}), 500
 
 @app.route("/api/graph-node-inspect", methods=["POST"])
@@ -415,6 +420,11 @@ def graph_node_inspect():
         return jsonify({"error": "Empty node label"}), 400
     res = archaeologist_engine.run_node_inspect(node_label)
     return jsonify(res)
+
+@app.route("/health", methods=["GET"])
+def health():
+    logger.info("Health check endpoint pinged.")
+    return jsonify({"status": "ok"}), 200
 
 @app.route("/")
 def index():

@@ -1,7 +1,27 @@
-import spacy
 import re
+import spacy
+import subprocess
+import sys
 
-nlp = spacy.load("en_core_web_sm")
+nlp = None
+
+def get_nlp():
+    global nlp
+    if nlp is not None:
+        return nlp
+    
+    try:
+        nlp = spacy.load("en_core_web_sm")
+    except OSError:
+        print("SpaCy model 'en_core_web_sm' not found. Downloading programmatically...")
+        try:
+            subprocess.run([sys.executable, "-m", "spacy", "download", "en_core_web_sm"], check=True)
+            nlp = spacy.load("en_core_web_sm")
+            print("SpaCy model 'en_core_web_sm' downloaded and loaded successfully.")
+        except Exception as e:
+            print(f"Error downloading/loading SpaCy model: {e}")
+            raise e
+    return nlp
 
 IMPORTANCE_KEYWORDS = {
     "exam", "deadline", "urgent", "important", "project",
@@ -18,7 +38,8 @@ def extract_concepts(text: str) -> list[dict]:
     Extract key concepts from user input.
     Returns a list of concept dicts with keyword_flag set.
     """
-    doc = nlp(text.lower())
+    nlp_model = get_nlp()
+    doc = nlp_model(text.lower())
     concepts = []
 
     seen = set()

@@ -19,18 +19,11 @@ class SimpleVectorStore:
         self.documents = []  # List of dict: {"id": str, "text": str, "metadata": dict}
         self.fallback_mode = True
         self.index = None
-        self.model = None
+        self._model = None
+        self.dimension = 384
 
         if SEMANTIC_AVAILABLE:
-            print("Semantic Search Core Active: Loading sentence-transformers (all-MiniLM-L6-v2)...")
-            try:
-                self.model = SentenceTransformer('all-MiniLM-L6-v2', trust_remote_code=True)
-                self.dimension = 384
-                self.fallback_mode = False
-                print("SentenceTransformer loaded successfully.")
-            except Exception as e:
-                print(f"Error initializing SentenceTransformer (offline fallback engaged): {e}")
-                self.fallback_mode = True
+            self.fallback_mode = False
         else:
             print("FAISS or SentenceTransformers not installed. Engaging TF-IDF index.")
             self.fallback_mode = True
@@ -40,6 +33,23 @@ class SimpleVectorStore:
         self.vocab_list = []
         self.idf = {}
         self.doc_vectors = []
+
+    def _get_model(self):
+        if not SEMANTIC_AVAILABLE:
+            self.fallback_mode = True
+            return None
+        if self._model is not None:
+            return self._model
+        
+        print("Semantic Search Core Active: Loading sentence-transformers (all-MiniLM-L6-v2)...")
+        try:
+            self._model = SentenceTransformer('all-MiniLM-L6-v2', trust_remote_code=True)
+            print("SentenceTransformer loaded successfully.")
+            return self._model
+        except Exception as e:
+            print(f"Error initializing SentenceTransformer (offline fallback engaged): {e}")
+            self.fallback_mode = True
+            return None
 
     def _tokenize(self, text: str) -> list[str]:
         return re.findall(r"\b[a-z0-9]{3,}\b", text.lower())
@@ -54,8 +64,11 @@ class SimpleVectorStore:
 
         if not self.fallback_mode:
             try:
+                model = self._get_model()
+                if model is None:
+                    raise ValueError("SentenceTransformer failed to load.")
                 texts = [doc["text"] for doc in self.documents]
-                embeddings = self.model.encode(texts, show_progress_bar=False)
+                embeddings = model.encode(texts, show_progress_bar=False)
                 embeddings = np.array(embeddings).astype('float32')
                 faiss.normalize_L2(embeddings)
                 self.index = faiss.IndexFlatIP(self.dimension)
@@ -112,7 +125,10 @@ class SimpleVectorStore:
 
         if not self.fallback_mode and self.index is not None:
             try:
-                query_emb = self.model.encode([query], show_progress_bar=False)
+                model = self._get_model()
+                if model is None:
+                    raise ValueError("SentenceTransformer failed to load.")
+                query_emb = model.encode([query], show_progress_bar=False)
                 query_emb = np.array(query_emb).astype('float32')
                 faiss.normalize_L2(query_emb)
                 similarities, indices = self.index.search(query_emb, top_k)
