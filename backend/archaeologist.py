@@ -1,6 +1,5 @@
 import json
 from backend.llm_provider import GroqProvider
-from backend.rag_engine import RAGEngine
 from backend.civilization_comparison import CivilizationComparison
 from backend.museum_guide import MuseumGuide
 from backend.historical_reasoning import HistoricalReasoning
@@ -16,7 +15,7 @@ from backend.knowledge_graph import KnowledgeGraphExplorer
 class ArchaeologistEngine:
     def __init__(self):
         self.llm = GroqProvider()
-        self.rag = RAGEngine()
+        self._rag = None
         self.comparison = CivilizationComparison()
         self.museum = MuseumGuide()
         self.reasoning = HistoricalReasoning()
@@ -28,6 +27,13 @@ class ArchaeologistEngine:
         self.ancient_languages = AncientLanguageAssistant()
         self.personas = HistoricalPersonaAssistant()
         self.graph_explorer = KnowledgeGraphExplorer()
+
+    @property
+    def rag(self):
+        if self._rag is None:
+            from backend.rag_engine import RAGEngine
+            self._rag = RAGEngine()
+        return self._rag
 
     def run_qa(self, user_input: str, memory_store, llm_provider) -> dict:
         return self.rag.query(user_input, memory_store, llm_provider)

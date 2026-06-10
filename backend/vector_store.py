@@ -2,12 +2,13 @@ import math
 import re
 import numpy as np
 
-try:
-    import faiss
-    from sentence_transformers import SentenceTransformer
-    SEMANTIC_AVAILABLE = True
-except ImportError:
-    SEMANTIC_AVAILABLE = False
+def check_semantic_available():
+    try:
+        import faiss
+        import sentence_transformers
+        return True
+    except ImportError:
+        return False
 
 class SimpleVectorStore:
     """
@@ -22,7 +23,7 @@ class SimpleVectorStore:
         self._model = None
         self.dimension = 384
 
-        if SEMANTIC_AVAILABLE:
+        if check_semantic_available():
             self.fallback_mode = False
         else:
             print("FAISS or SentenceTransformers not installed. Engaging TF-IDF index.")
@@ -35,14 +36,15 @@ class SimpleVectorStore:
         self.doc_vectors = []
 
     def _get_model(self):
-        if not SEMANTIC_AVAILABLE:
+        if not check_semantic_available():
             self.fallback_mode = True
             return None
         if self._model is not None:
             return self._model
         
-        print("Semantic Search Core Active: Loading sentence-transformers (all-MiniLM-L6-v2)...")
+        print("Loading SentenceTransformer...")
         try:
+            from sentence_transformers import SentenceTransformer
             self._model = SentenceTransformer('all-MiniLM-L6-v2', trust_remote_code=True)
             print("SentenceTransformer loaded successfully.")
             return self._model
@@ -64,6 +66,8 @@ class SimpleVectorStore:
 
         if not self.fallback_mode:
             try:
+                print("Loading FAISS Index...")
+                import faiss
                 model = self._get_model()
                 if model is None:
                     raise ValueError("SentenceTransformer failed to load.")
@@ -125,6 +129,7 @@ class SimpleVectorStore:
 
         if not self.fallback_mode and self.index is not None:
             try:
+                import faiss
                 model = self._get_model()
                 if model is None:
                     raise ValueError("SentenceTransformer failed to load.")

@@ -1,5 +1,4 @@
 import re
-import spacy
 import subprocess
 import sys
 
@@ -10,6 +9,7 @@ def get_nlp():
     if nlp is not None:
         return nlp
     
+    import spacy
     try:
         nlp = spacy.load("en_core_web_sm")
     except OSError:

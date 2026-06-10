@@ -24,6 +24,7 @@ def load_model():
             print(f"ERROR: Keras model file not found at path: {model_path}")
             return None
             
+        print("Loading TensorFlow Model...")
         print(f"Initializing and loading Keras model from: {model_path}...")
         _model = tf.keras.models.load_model(model_path)
         print("Keras model loaded and cached successfully.")
